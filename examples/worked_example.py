@@ -165,7 +165,10 @@ plots.fig_scenarios(scenarios, {k: per_scen[k] for k in ("Kempthorne-Curnow PD",
 plots.fig_contrast_heatmap(mm.pev_gcabar(d_rob, p, F, worst_theta),
                            mm.pev_gcabar(pd, p, F, worst_theta), FIG / "fig5_contrast_pev")
 for name, d in designs.items():
-    mm.write_plan(d, TAB / f"plan_{name.split(' ')[0].lower().replace(',', '')}.csv", ENV)
+    slug = {"Simple circulant PD": "simple_circulant", "Kempthorne-Curnow PD": "kempthorne_curnow",
+            "KC crosses, robust allocation": "kc_reallocated", "Nominal A-optimal": "nominal_a_optimal",
+            "Pessimistic A-optimal": "pessimistic_a_optimal", "RIMate robust": "robust"}[name]
+    mm.write_plan(d, TAB / f"plan_{slug}.csv", ENV)
 plots.fig_plot_loss({k: loss[k] for k in ("Kempthorne-Curnow PD", "Nominal A-optimal", "RIMate robust")},
                     FIG / "fig6_plot_loss")
 plots.fig_convergence(tr_rob, FIG / "fig7_convergence")
