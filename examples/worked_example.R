@@ -15,7 +15,7 @@ cons <- mm_constraints(n_plots = 24, max_crosses = 12, env_capacity = c(10, 10, 
                        min_use = 4, max_use = 8)
 
 ## 3. Reference design: partial diallel, each cross on 2 farms
-pd <- mm_spread(mm_partial_diallel(p, 3), F, 2)
+pd <- mm_spread(mm_kempthorne_curnow(p, 3), F, 2)   # textbook partial diallel
 print(mm_estimability(pd, p, F)[c("rank", "required", "estimable")])
 
 ## 4. Optimise (a short run; the Python example uses more random starts)
@@ -23,7 +23,7 @@ nom <- mm_optimise(p, F, cons, mm_nominal_objective(p, F, naive), start = pd, n_
 rob <- mm_optimise(p, F, cons, mm_robust_objective(p, F, scen), start = list(nom$design, pd),
                    n_starts = 2, seed = 5)
 
-designs <- list(`Partial diallel` = pd, `Nominal A-optimal` = nom$design, `RIMate robust` = rob$design)
+designs <- list(`Kempthorne-Curnow PD` = pd, `Nominal A-optimal` = nom$design, `RIMate robust` = rob$design)
 tab <- mm_compare(designs, p, F, scen, nominal = naive)
 print(tab, digits = 4)
 dir.create("tables", showWarnings = FALSE)
@@ -41,12 +41,12 @@ par(mfrow = c(1, 2))
 V1 <- mm_pev(pd, p, F, worst); V2 <- mm_pev(rob$design, p, F, worst)
 cv <- function(V) { M <- outer(diag(V), diag(V), "+") - 2 * V; M[row(M) != col(M)] }
 rng <- range(c(cv(V1), cv(V2)))   # shared colour scale so the two maps are comparable
-mm_plot_contrasts(V1, "Partial diallel", zlim = rng); mm_plot_contrasts(V2, "RIMate robust", zlim = rng)
+mm_plot_contrasts(V1, "Kempthorne-Curnow PD", zlim = rng); mm_plot_contrasts(V2, "RIMate robust", zlim = rng)
 invisible(dev.off())
 
 png("figures/R_usage.png", 1400, 600, res = 140)
 par(mfrow = c(1, 2))
-mm_plot_usage(pd, p, F, env, "Partial diallel"); mm_plot_usage(rob$design, p, F, env, "RIMate robust")
+mm_plot_usage(pd, p, F, env, "Kempthorne-Curnow PD"); mm_plot_usage(rob$design, p, F, env, "RIMate robust")
 invisible(dev.off())
 
 png("figures/R_scenarios.png", 1400, 700, res = 140)

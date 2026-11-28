@@ -71,7 +71,7 @@ MetaMate/
 ├── python/metamate/        Python package (NumPy only; plots need matplotlib/plotly)
 │   ├── core.py             model, estimability, PEV, criteria, optimiser, simulation
 │   └── plots.py            static figures (matplotlib) + interactive report (plotly)
-├── python/tests/           pytest suite (10 tests)
+├── python/tests/           pytest suite (11 tests)
 ├── R/metamate/             R package (base R only, no dependencies)
 │   ├── R/core.R            same maths as core.py
 │   ├── R/plots.R           base-graphics plots
@@ -149,11 +149,15 @@ $$
 
 where $\mathbf Q$ is an orthonormal sum-to-zero (Helmert) basis. Every GCA contrast is estimable if and only if $\operatorname{rank}(\mathbf M_g)=p-1$.
 
-### Theorem 1: connectivity is neither necessary nor sufficient
+### Result 1: connectivity is neither necessary nor sufficient
 
 *With a single environment (common mean), every GCA contrast is estimable if and only if every connected component of the cross graph contains an odd cycle.*
 
 **Proof sketch.** A non-estimable direction is a vector $(\delta\mu,\boldsymbol\delta)$ with $\delta\mu+\delta_i+\delta_j=0$ for every cross. Put $h_i=\delta_i+\delta\mu/2$, so that $h_i+h_j=0$ on every edge. Then $h$ alternates sign along any path. In a component with an odd cycle this forces $h\equiv0$. In a bipartite component, $h=+c$ on one side and $-c$ on the other is a free direction. Only the uniform shift $h\equiv 0,\ \delta_i=-\delta\mu/2$ remains, and it leaves contrasts unchanged. ∎
+
+> **Credit where due.** This is the statistical reading of a known spectral-graph fact: the nullity of the
+> signless Laplacian $\mathbf D+\mathbf A$ equals the number of bipartite components (Cvetković, Rowlinson & Simić, 2007).
+> It is not a new theorem. What MetaMate adds is using it as a hard design constraint and an explanation in the tools.
 
 ![Estimability examples](figures/fig2_estimability.png)
 
@@ -161,9 +165,11 @@ Consequences you can check in the explorer:
 
 * **A.** An even ring is connected but loses the contrast between its two halves.
 * **B.** Two separate pieces that each contain a triangle are **still estimable**. However, the comparisons between pieces depend entirely on the additive model, so any SCA bias goes straight into them. MetaMate therefore requires connectivity by default (`require_connected=True`).
-* **A trap:** the "ring + opposite parent" circulant with $p=6, s=3$ is $K_{3,3}$. It is connected and 3-regular, yet it is bipartite and fails. The proper Kempthorne–Curnow (1961) construction (`kempthorne_curnow(6, 3)`) uses offsets {2, 3} and passes. **Always run `estimability()`.**
+* **A trap:** the "ring + opposite parent" circulant with $p=6, s=3$ is $K_{3,3}$. It is connected and 3-regular, yet it is bipartite and fails. The proper Kempthorne–Curnow (1961) construction (`kempthorne_curnow(6, 3)`) uses offsets {2, 3} and passes. In the explorer, set parents to 6 and press *Ring + opposite* to see it. **Always run `estimability()`.**
 
 With several environments, environment means can also absorb information, so MetaMate always checks the rank numerically.
+
+**Scope of the check:** it assumes GCA effects common to all farms (the fixed-effect main-effect model). If you plan to fit environment-specific GCA as *fixed* effects, each farm must pass on its own, which is a much stricter requirement. The mixed-model criterion Φ is finite even for non-estimable designs because the prior borrows strength, so always look at the estimability verdict as well.
 
 ### Criterion
 
@@ -200,7 +206,7 @@ $\mathcal X$ is the set of designs that meet the constraints:
 
 ### Optimiser
 
-The optimiser is a Fedorov-type exchange algorithm. In each step it tries every candidate *(cross, environment)* for every plot position and keeps the best feasible swap. It runs from several starts (random, partial diallel and nominal optimum). For minimax it uses an exact active-set bound: the maximum over the currently worst scenarios is a lower bound on the full maximum, so most trial designs are rejected without evaluating every scenario.
+The optimiser is a Fedorov-type exchange algorithm with two moves. (1) **Plot swap:** try every candidate *(cross, environment)* for every plot position and keep the best feasible swap. (2) **Cross swap:** replace all plots of one cross by a new cross in the same farms. Move 2 is essential: once the crossing capacity is full, single-plot swaps can only move plots between farms and can never change *which* crosses are made. It runs from several starts (random, partial diallel and nominal optimum). For minimax it uses an exact active-set bound: the maximum over the currently worst scenarios is a lower bound on the full maximum, so most trial designs are rejected without evaluating every scenario. It is a local search: it finds good designs, not proven optima (see the stability table below).
 
 ---
 
@@ -209,27 +215,37 @@ The optimiser is a Fedorov-type exchange algorithm. In each step it tries every 
 **8 parents · 3 farms · 24 plots · at most 12 crosses · each parent in 4–8 plots · at most 10 plots per farm.**
 Farm C's residual variance is uncertain in [1, 6], farms A and B in [0.5, 1], the G×E correlation $\rho_E$ in [0.1, 0.9], and $\sigma^2_s=0.5$. That gives |Θ| = 16 scenarios.
 
-| Design | Crosses | Plots A/B/C | Φ naive | Φ mean over Θ | **Φ worst over Θ** | Gain vs PD |
+| Design | Crosses | Plots A/B/C | Φ naive | Φ mean over Θ | **Φ worst over Θ** | Gain vs KC |
 |---|---|---|---|---|---|---|
-| Partial diallel (PD) | 12 | 8/8/8 | 0.618 | 0.588 | **0.789** | – |
-| Nominal A-optimal (assumes σ² = 1 everywhere) | 12 | 8/7/9 | 0.572 | 0.544 | **0.735** | 6.8 % |
-| Pessimistic A-optimal (σ²_C = 6) | 12 | 10/10/4 | 0.582 | 0.526 | **0.677** | 14.2 % |
-| **RIMate robust (minimax)** | 12 | 10/10/4 | 0.587 | 0.528 | **0.677** | **14.2 %** |
+| Simple circulant PD (ring + opposite) | 12 | 8/8/8 | 0.618 | 0.588 | 0.789 | −2.1 % |
+| **Kempthorne–Curnow PD (baseline)** | 12 | 8/8/8 | 0.603 | 0.573 | **0.773** | – |
+| KC crosses, only farm allocation optimised | 12 | 10/10/4 | 0.608 | 0.558 | 0.727 | 5.9 % |
+| Nominal A-optimal (assumes σ² = 1 everywhere) | 12 | 9/7/8 | 0.572 | 0.539 | 0.722 | 6.5 % |
+| Pessimistic A-optimal (σ²_C = 6) | 12 | 10/10/4 | 0.582 | 0.526 | 0.677 | 12.4 % |
+| **RIMate robust (minimax)** | 12 | 10/10/4 | 0.587 | 0.528 | **0.677** | **12.4 %** |
 
-* The robust design cuts the worst-case contrast uncertainty by **14 % vs the partial diallel** and **8 % vs a naive A-optimal design**, using the same budget.
-* It achieves this by moving plots away from the possibly noisy Farm C (10/10/4).
-* It gives up about 3 % under the naive assumptions. That is the price of insurance.
+How to read it (critically):
+
+* At the same budget, the robust design cuts the worst-case contrast uncertainty by **12.4 % vs the textbook Kempthorne–Curnow design** and by **6 % vs a naive A-optimal design**.
+* **About half the gain is allocation, not crosses.** Keeping the KC crosses and only moving plots off the possibly noisy Farm C already gives 5.9 %. Changing *which* crosses are made gives the rest.
+* It gives up about 2.6 % under the naive assumptions, compared with the naive optimum. That is the price of insurance.
 * It equals the pessimistic-corner design, as Proposition 1 predicts.
+* **Fragility:** with 20 % of plots lost at random, it lost estimability in 4 % of cases against 0 % for KC (Fig 6, `tables/plot_loss`). Its sparse Farm C makes it more exposed. Expected plot loss belongs in the criterion (roadmap).
+* This is **one** example with **one** uncertainty set. It is a proof of concept, not evidence of general superiority.
 
-**Monte-Carlo check** (2 000 simulated datasets, BLUP with known variances, worst scenario):
+**Monte-Carlo check** (2 000 simulated datasets, BLUP with the *true* variances, worst scenario):
 
 | Design | √Φ (analytic) | RMSE (simulated) |
 |---|---|---|
-| Partial diallel | 0.888 | 0.877 |
-| Nominal A-optimal | 0.858 | 0.863 |
-| RIMate robust | 0.823 | 0.813 |
+| Kempthorne–Curnow PD | 0.879 | 0.883 |
+| Nominal A-optimal | 0.850 | 0.846 |
+| RIMate robust | 0.823 | 0.816 |
 
-The analytic criterion agrees with simulation to within about 1 %.
+The analytic criterion agrees with simulation to within about 1 %. This verifies the algebra, **not** real-world performance: a real analysis must estimate the variances (REML), and with 24 plots those estimates will be poor.
+
+**Optimiser stability** (robust search from random starts only): it reached Φ_worst = 0.6771 from 5 of 6 seeds (the other gave 0.6779). The best of 200 random feasible designs was 0.752 and the median 0.847 (`tables/optimiser_stability`).
+
+**R and Python agree:** `examples/worked_example.R` finds the same designs' values (0.677057 robust, 0.722131 nominal).
 
 ### Figures
 
@@ -241,7 +257,7 @@ The analytic criterion agrees with simulation to within about 1 %.
 
 R produces its own versions with base graphics: `figures/R_networks.png`, `R_contrasts.png`, `R_usage.png`, `R_scenarios.png`.
 
-All tables are in [`tables/`](tables) as CSV and Markdown: `design_comparison`, `scenario_values`, `robust_design_plots`, `plot_loss`, `monte_carlo_check`.
+All tables are in [`tables/`](tables) as CSV and Markdown: `design_comparison`, `scenario_values`, `robust_design_plots`, `plot_loss`, `monte_carlo_check`, `optimiser_stability`. Every design is also saved as a 1-based plan (`tables/plan_*.csv`) that you can load with `read_plan()` / `mm_read_plan()`.
 
 ---
 
@@ -260,6 +276,7 @@ All tables are in [`tables/`](tables) as CSV and Markdown: `design_comparison`, 
 | Optimise | `exchange_optimise(p, F, cons, objective)` | `mm_optimise(p, F, cons, objective)` |
 | Objectives | `NominalObjective`, `RobustObjective` | `mm_nominal_objective`, `mm_robust_objective` |
 | Simulation check | `simulate_rmse`, `drop_plots` | – |
+| Plan files (1-based CSV, same as the explorer) | `read_plan`, `write_plan` | `mm_read_plan`, `mm_write_plan` |
 | Plots | `metamate.plots.*` | `mm_plot_network`, `mm_plot_contrasts`, `mm_plot_usage`, `mm_plot_scenarios` |
 | Comparison table | (see example) | `mm_compare` |
 
@@ -267,7 +284,7 @@ All tables are in [`tables/`](tables) as CSV and Markdown: `design_comparison`, 
 
 ## Roadmap
 
-- [x] **Phase 1: theoretical foundation.** Incidence structure, information matrix, rank conditions, Theorem 1.
+- [x] **Phase 1: theoretical foundation.** Incidence structure, information matrix, rank conditions, Result 1.
 - [x] **Phase 2: robust criterion.** Minimax Φ, Proposition 1 (when robustness is trivial).
 - [x] **Phase 3: optimisation algorithm.** Exchange algorithm with an active-set bound.
 - [x] **Phase 4 (small scale): validation.** The 8 × 3 example, Monte-Carlo check, plot-loss robustness.
@@ -287,9 +304,13 @@ All tables are in [`tables/`](tables) as CSV and Markdown: `design_comparison`, 
 
 ## Honest assessment
 
-* **What is solid:** the estimability theorem (a clean, checkable condition that corrects the "connected network" intuition), the exact criterion (validated by simulation), and the 14 % worst-case gain over a partial diallel at equal cost.
-* **What is not new on its own:** minimax over a box of variances. Proposition 1 shows that it reduces to an A-optimal design at the pessimistic corner.
-* **Where a methodological paper lies:** robustness to *structural* uncertainty (G×E correlation structure, relationship matrix, plot loss), and estimability-constrained optimisation with formal guarantees. The code is designed so that these can be added as new scenario types and objectives.
+A full critical review (what was checked, what failed, what was fixed) is in [`VALIDATION.md`](VALIDATION.md).
+
+* **Solid:** the exact criterion (validated by simulation and by matching Python, R and JavaScript to 6 digits), the rank-based estimability check, and the practical warning that regular-looking designs can silently fail.
+* **Not new on its own:** the estimability condition (a known signless-Laplacian fact) and minimax over a box of variances (Proposition 1 shows it is an A-optimal design at the pessimistic corner).
+* **Modest effect size:** 12 % worst-case gain over Kempthorne–Curnow in one example, about half of it from farm allocation alone.
+* **Assumptions that matter in practice:** variances known; Gaussian, additive GCA + SCA; GCA common to all farms for the estimability check; independent residuals within farms; no spatial or block structure yet.
+* **Where a methodological paper lies:** robustness to *structural* uncertainty (G×E correlation structure, relationship matrix, expected plot loss), with designs evaluated after REML estimation of the variances. The code is structured so these can be added as new scenario types and objectives.
 
 ## Citation
 

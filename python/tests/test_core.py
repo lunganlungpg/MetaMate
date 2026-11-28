@@ -70,3 +70,13 @@ def test_naive_circulant_6_3_is_k33_and_fails():
     d = mm.spread_over_envs(mm.circulant_partial_diallel(6, 3), 1, 1)
     e = mm.estimability(d, 6, 1)
     assert e["connected"] and not e["estimable"]
+
+
+def test_plan_roundtrip_and_validation():
+    import pytest
+    d = mm.spread_over_envs(mm.kempthorne_curnow(8, 3), 3, 2)
+    assert (mm.read_plan(mm.write_plan(d)) == d).all()
+    with pytest.raises(ValueError):
+        mm.make_design([(2, 2)], [0])
+    with pytest.raises(ValueError):
+        mm.estimability(d, 6, 3)          # parent index out of range

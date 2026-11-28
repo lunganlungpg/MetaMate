@@ -188,7 +188,7 @@ def _contrast_var(pev):
     return d[:, None] + d[None, :] - 2 * pev
 
 
-def fig_contrast_heatmap(pev_rob, pev_ref, stem, names=("Partial diallel", "RIMate robust")):
+def fig_contrast_heatmap(pev_rob, pev_ref, stem, names=("Kempthorne-Curnow PD", "RIMate robust")):
     plt, cmap = _mpl()
     A, B = _contrast_var(pev_ref), _contrast_var(pev_rob)
     p = len(A)
@@ -343,11 +343,11 @@ def interactive_report(designs, scenarios, per_scen, rows, p, F, env_names, path
         f.update_layout(template="simple_white", font=dict(family="Inter, Arial", color=INK),
                         paper_bgcolor="white", plot_bgcolor="white", legend=dict(orientation="h", y=-0.25))
 
-    head = "".join(f"<th>{h}</th>" for h in ["Design", "Crosses", "Plots per env", "Φ naive", "Φ mean", "Φ worst", "Gain vs PD"])
+    head = "".join(f"<th>{h}</th>" for h in ["Design", "Crosses", "Plots per env", "Φ naive", "Φ mean", "Φ worst", "Gain vs KC"])
     body = "".join(
         f"<tr><td>{r['design']}</td><td>{r['crosses']}</td><td>{r['plots_per_env']}</td>"
         f"<td>{r['phi_naive']:.4f}</td><td>{r['phi_mean']:.4f}</td><td><b>{r['phi_worst']:.4f}</b></td>"
-        f"<td>{r['gain_vs_PD_%']:.1f}%</td></tr>" for r in rows)
+        f"<td>{r['gain_vs_KC_%']:.1f}%</td></tr>" for r in rows)
     parts = [f.to_html(full_html=False, include_plotlyjs=True if i == 0 else False) for i, f in enumerate(figs)]
     html = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>MetaMate Results</title>

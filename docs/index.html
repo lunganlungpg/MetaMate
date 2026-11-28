@@ -92,7 +92,8 @@ a{color:var(--s1)}
         <span class="muted">Presets:</span>
         <button data-preset="cycle">Even cycle</button>
         <button data-preset="chord">Cycle + chord</button>
-        <button data-preset="pd">Partial diallel</button>
+        <button data-preset="pd">Partial diallel (K–C)</button>
+        <button data-preset="trap" title="Ring + opposite parent. Set parents to 6 to see it fail.">Ring + opposite</button>
         <button data-preset="random">Random</button>
         <button data-preset="clear">Clear</button>
       </div>
@@ -130,9 +131,10 @@ a{color:var(--s1)}
         <ol class="steps">
           <li><b>Parents</b> are dots. A <b>cross</b> is a line. Colours show which farm grows it.</li>
           <li>We want to compare parents' <b>GCA</b>: is P1 better than P5? Each comparison is a <b>contrast</b> g<sub>i</sub> − g<sub>j</sub>.</li>
-          <li>A cross only shows us the <b>sum</b> g<sub>i</sub> + g<sub>j</sub>. With sums, a ring of even length cannot tell its two halves apart. Try <i>Even cycle</i>, then <i>Cycle + chord</i>.</li>
+          <li>A cross only shows us the <b>sum</b> g<sub>i</sub> + g<sub>j</sub>. With sums, a ring of even length cannot tell its two halves apart. Try <i>Even cycle</i>, then <i>Cycle + chord</i>. Then set parents to 6 and press <i>Ring + opposite</i>: a regular-looking design that silently fails.</li>
           <li><b>Φ</b> is the average uncertainty (prediction-error variance) of all contrasts. Lower is better.</li>
           <li>Make one farm noisy (raise its σ²) and press <b>Optimise</b>. Plots move away from that farm.</li>
+          <li><b>Limits:</b> variances are treated as known, GCA is assumed the same model in every farm, and the optimiser finds a good design, not a proven best one.</li>
         </ol>
       </details>
     </section>
@@ -320,7 +322,13 @@ function preset(name){
   const p=st.p,F=st.F;let d=[];
   if(name==="cycle"){for(let i=0;i<p;i++) d.push([i,(i+1)%p]);}
   if(name==="chord"){for(let i=0;i<p-1;i++) d.push([i,i+1]); d.push([0,2]);}
-  if(name==="pd"){const s=new Set();for(let i=0;i<p;i++){s.add([i,(i+1)%p].sort((a,b)=>a-b)+"");if(p%2===0)s.add([i,(i+p/2)%p].sort((a,b)=>a-b)+"");else s.add([i,(i+2)%p].sort((a,b)=>a-b)+"");}d=[...s].map(x=>x.split(",").map(Number));}
+  if(name==="pd"){ // Kempthorne & Curnow (1961): i x (i+k) ... i x (i+k+s-1), k=(p+1-s)/2
+    const s0=p%2===0?3:4,k=(p+1-s0)/2,set=new Set();
+    for(let i=0;i<p;i++)for(let t=0;t<s0;t++)set.add([i,(i+k+t)%p].sort((a,b)=>a-b)+"");
+    d=[...set].map(x=>x.split(",").map(Number));}
+  if(name==="trap"){ // ring + opposite parent: looks fine, is bipartite for p=6
+    const set=new Set();for(let i=0;i<p;i++){set.add([i,(i+1)%p].sort((a,b)=>a-b)+"");if(p%2===0)set.add([i,(i+p/2)%p].sort((a,b)=>a-b)+"");}
+    d=[...set].map(x=>x.split(",").map(Number));}
   if(name==="random"){const all=[];for(let i=0;i<p;i++)for(let j=i+1;j<p;j++)all.push([i,j]);all.sort(()=>Math.random()-.5);d=all.slice(0,Math.round(1.5*p));}
   // spread each cross over environments (2 farms per cross when F>1)
   const per=F>1?2:1;st.design=[];
@@ -448,6 +456,15 @@ function optimise(robust){
       const have=new Set(d.map(x=>x+""));let best=v,bu=null;
       for(const u of units){if(have.has(u+""))continue;const t=d.slice();t[pos]=u;if(!ok(t))continue;const tv=obj(t);if(tv<best-1e-10){best=tv;bu=u;}}
       if(bu){d[pos]=bu;v=best;improved=true;}
+    }
+    // cross-swap: replace every plot of one cross by a new cross (needed once capacity is full)
+    const pairs=[];for(let i=0;i<p;i++)for(let k=i+1;k<p;k++)pairs.push([i,k]);
+    for(const c of [...new Set(d.map(x=>x[0]+"-"+x[1]))]){
+      const [a,b]=c.split("-").map(Number),rows=d.map((x,ix)=>x[0]===a&&x[1]===b?ix:-1).filter(ix=>ix>=0);
+      if(!rows.length) continue;const have=new Set(d.map(x=>x[0]+"-"+x[1]));let best=v,bc=null;
+      for(const pr of pairs){if(have.has(pr[0]+"-"+pr[1]))continue;const t=d.map(x=>x.slice());rows.forEach(ix=>{t[ix][0]=pr[0];t[ix][1]=pr[1];});
+        if(!ok(t))continue;const tv=obj(t);if(tv<best-1e-10){best=tv;bc=pr;}}
+      if(bc){rows.forEach(ix=>{d[ix][0]=bc[0];d[ix][1]=bc[1];});v=best;improved=true;}
     }
     sweep++;st.design=d.map(x=>x.slice());renderStats();
     $("optMsg").textContent=`sweep ${sweep}: Φ${robust?" (worst)":""} ${v0.toFixed(3)} → ${v.toFixed(3)} (${(100*(v0-v)/v0).toFixed(1)}% better)`;

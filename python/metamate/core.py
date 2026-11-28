@@ -42,9 +42,67 @@ def candidate_crosses(p: int) -> np.ndarray:
 
 
 def make_design(crosses: Iterable[Sequence[int]], envs: Iterable[int]) -> np.ndarray:
-    """Build a design array from a list of crosses and their environments."""
+    """Build a design array (0-based) from a list of crosses and their environments."""
+    crosses, envs = list(crosses), list(envs)
+    if len(crosses) != len(envs):
+        raise ValueError("need one environment per cross")
     rows = [(min(a, b), max(a, b), f) for (a, b), f in zip(crosses, envs)]
-    return np.array(rows, dtype=int).reshape(-1, 3)
+    d = np.array(rows, dtype=int).reshape(-1, 3)
+    validate_design(d)
+    return d
+
+
+def validate_design(d: np.ndarray, p: int | None = None, F: int | None = None) -> None:
+    """Raise a clear error for selfs, negative or out-of-range indices."""
+    d = np.asarray(d)
+    if d.ndim != 2 or d.shape[1] != 3:
+        raise ValueError("a design has 3 columns: parent_i, parent_j, environment")
+    if (d < 0).any():
+        raise ValueError("indices are 0-based in Python and must be >= 0 "
+                         "(use read_plan() for 1-based files)")
+    if (d[:, 0] == d[:, 1]).any():
+        raise ValueError("selfs (i x i) are not supported by the GCA model yet")
+    if p is not None and d[:, :2].max() >= p:
+        raise ValueError(f"parent index {d[:, :2].max()} >= p={p}")
+    if F is not None and d[:, 2].max() >= F:
+        raise ValueError(f"environment index {d[:, 2].max()} >= F={F}")
+
+
+def read_plan(source) -> np.ndarray:
+    """Read a 1-based plan (CSV path or text with columns parent_i,parent_j,environment).
+
+    This is the format the interactive explorer exports and the R package writes.
+    """
+    import io
+    import os
+
+    text = open(source).read() if (isinstance(source, (str, os.PathLike)) and os.path.exists(source)) else str(source)
+    rows = [r for r in csv_rows(io.StringIO(text)) if r]
+    if rows and not rows[0][0].strip().lstrip("-").isdigit():
+        rows = rows[1:]
+    d = np.array([[int(x) for x in r[:3]] for r in rows], dtype=int) - 1
+    d[:, :2] = np.sort(d[:, :2], axis=1)
+    validate_design(d)
+    return d
+
+
+def write_plan(design: np.ndarray, path=None, env_names=None) -> str:
+    """Write a plan as 1-based CSV (returns the text; also saves it if ``path`` is given)."""
+    lines = ["parent_i,parent_j,environment" + (",environment_name" if env_names else "")]
+    for i, j, f in np.asarray(design):
+        extra = f",{env_names[f]}" if env_names else ""
+        lines.append(f"{i + 1},{j + 1},{f + 1}{extra}")
+    text = "\n".join(lines) + "\n"
+    if path is not None:
+        with open(path, "w") as fh:
+            fh.write(text)
+    return text
+
+
+def csv_rows(fh):
+    import csv as _csv
+
+    return list(_csv.reader(fh))
 
 
 def incidence(design: np.ndarray, p: int) -> np.ndarray:
@@ -199,6 +257,7 @@ def estimability(design, p, F, tol=1e-9) -> dict:
     necessary nor sufficient. With several environment means the rank must be
     checked numerically, which is what this function does.
     """
+    validate_design(design, p, F)
     M = info_matrix_fixed(design, p, F)
     ev = np.linalg.eigvalsh(M)
     rank = int((ev > tol * max(1.0, ev.max())).sum())
@@ -271,7 +330,12 @@ def sigma_E(F: int, rho: float, sigma2_g: float) -> np.ndarray:
 
 
 def pev_gcabar(design, p, F, theta: Scenario, reps=1) -> np.ndarray:
-    """Prediction-error covariance (p x p) of the average GCA  gbar = mean_f g_f."""
+    """Prediction-error covariance (p x p) of the average GCA  gbar = mean_f g_f.
+
+    Variances in ``theta`` are treated as KNOWN (as in all optimal-design work);
+    with REML-estimated variances real uncertainty will be larger.
+    """
+    validate_design(design, p, F)
     U = len(design)
     K = np.eye(p) if theta.K is None else theta.K
     G = np.kron(K, sigma_E(F, theta.rho_E, theta.sigma2_g))   # parent-major
@@ -461,13 +525,18 @@ def exchange_optimise(
     start=None,
     seed: int = 1,
     verbose: bool = False,
+    cross_swaps: bool = True,
 ):
-    """Fedorov-style exchange: swap one plot for one candidate while it improves.
+    """Fedorov-style exchange with two moves, repeated while the objective improves:
+    (1) swap one plot for one candidate (cross, environment);
+    (2) swap one whole cross for a new cross, keeping its environments.
+    A local search: it returns a good design, not a proven global optimum.
 
     ``objective(design) -> float`` is minimised. Returns (best_design, best_value, trace).
     """
     rng = np.random.default_rng(seed)
     units = all_units(p, F, cons.forbidden)
+    crosses_all = np.array([c for c in candidate_crosses(p) if tuple(c) not in cons.forbidden])
     best_d, best_v, trace = None, np.inf, []
     n_given = 0 if start is None else (1 if isinstance(start, np.ndarray) else len(start))
     n_starts = max(n_starts, n_given)
@@ -506,6 +575,36 @@ def exchange_optimise(
                     v = cand_v
                     improved = True
                     hist.append(v)
+            # cross-swap move: replace every plot of one cross by a new cross (same farms).
+            # Needed because single-plot swaps cannot change WHICH crosses are made
+            # once the crossing capacity is full.
+            if cross_swaps:
+                bound = getattr(objective, "bound", None)
+                for c in distinct_crosses(d):
+                    have = {tuple(x) for x in distinct_crosses(d)}
+                    rows = (d[:, 0] == c[0]) & (d[:, 1] == c[1])
+                    if not rows.any():
+                        continue
+                    cand_v, cand_c = v, None
+                    for nc in crosses_all:
+                        if tuple(nc) in have:
+                            continue
+                        trial = d.copy()
+                        trial[rows, 0], trial[rows, 1] = nc
+                        if not cons.feasible(trial, p, F):
+                            continue
+                        if bound is not None and bound(trial) >= cand_v - 1e-12:
+                            continue
+                        tv = objective(trial)
+                        if tv < cand_v - 1e-12:
+                            cand_v, cand_c = tv, nc
+                    if cand_c is not None:
+                        d[rows, 0], d[rows, 1] = cand_c
+                        if hasattr(objective, "accept"):
+                            objective.accept(d)
+                        v = cand_v
+                        improved = True
+                        hist.append(v)
             if verbose:
                 print(f"start {s} sweep {sweep}: {v:.5f}")
             if not improved:

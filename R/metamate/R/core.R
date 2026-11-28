@@ -11,6 +11,9 @@
 #' Build a design matrix (columns i, j, f) from crosses and environments
 #' @export
 mm_design <- function(i, j, f) {
+  stopifnot(length(i) == length(j), length(j) == length(f))
+  if (any(i == j)) stop("selfs (i x i) are not supported by the GCA model yet")
+  if (any(c(i, j, f) < 1)) stop("indices are 1-based in R")
   a <- pmin(i, j); b <- pmax(i, j)
   d <- cbind(i = as.integer(a), j = as.integer(b), f = as.integer(f))
   d
@@ -224,7 +227,6 @@ mm_constraints <- function(n_plots, max_crosses = NULL, env_capacity = NULL,
 
 mm_feasible <- function(d, p, F, cons) {
   if (nrow(d) != cons$n_plots) return(FALSE)
-  if (anyDuplicated(d)) return(FALSE)
   if (!is.null(cons$max_crosses) && nrow(unique(d[, 1:2, drop = FALSE])) > cons$max_crosses) return(FALSE)
   load <- tabulate(d[, "f"], F)
   if (any(load == 0)) return(FALSE)
@@ -305,6 +307,22 @@ mm_optimise <- function(p, F, cons, objective, start = NULL, n_starts = 3,
         }
         if (!is.null(cu)) { d[pos, ] <- cu; v <- cv; improved <- TRUE; hist <- c(hist, v) }
       }
+      # cross-swap move: replace all plots of one cross by a new cross (same farms)
+      dc <- unique(d[, 1:2, drop = FALSE])
+      for (k in seq_len(nrow(dc))) {
+        rows <- d[, 1] == dc[k, 1] & d[, 2] == dc[k, 2]
+        if (!any(rows)) next
+        have <- paste(d[, 1], d[, 2])
+        cv <- v; cc <- NULL
+        for (u in seq_len(nrow(cand))) {
+          if (paste(cand[u, 1], cand[u, 2]) %in% have) next
+          tr <- d; tr[rows, 1] <- cand[u, 1]; tr[rows, 2] <- cand[u, 2]
+          if (!mm_feasible(tr, p, F, cons)) next
+          tv <- objective(tr)
+          if (tv < cv - 1e-12) { cv <- tv; cc <- cand[u, ] }
+        }
+        if (!is.null(cc)) { d[rows, 1] <- cc[1]; d[rows, 2] <- cc[2]; v <- cv; improved <- TRUE; hist <- c(hist, v) }
+      }
       if (verbose) message(sprintf("start %d sweep %d: %.5f", s, sw, v))
       if (!improved) break
     }
@@ -338,3 +356,19 @@ mm_nominal_objective <- function(p, F, th) function(d) mm_phi(d, p, F, th)
 #' Robust (minimax) objective over a list of scenarios
 #' @export
 mm_robust_objective <- function(p, F, scenarios) function(d) mm_robust_phi(d, p, F, scenarios)$worst
+
+#' Read a 1-based plan CSV (parent_i, parent_j, environment) as written by the explorer
+#' @export
+mm_read_plan <- function(file) {
+  x <- utils::read.csv(file)
+  mm_design(x[[1]], x[[2]], x[[3]])
+}
+
+#' Write a plan as 1-based CSV
+#' @export
+mm_write_plan <- function(d, file, env_names = NULL) {
+  x <- data.frame(parent_i = d[, "i"], parent_j = d[, "j"], environment = d[, "f"])
+  if (!is.null(env_names)) x$environment_name <- env_names[d[, "f"]]
+  utils::write.csv(x, file, row.names = FALSE)
+  invisible(x)
+}

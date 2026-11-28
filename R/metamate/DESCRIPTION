@@ -10,5 +10,4 @@ Description: Estimand-first mating designs for plant breeding. Checks whether
     uncertainty over a set of plausible covariance scenarios.
 License: MIT + file LICENSE
 Encoding: UTF-8
-Imports: grDevices, graphics, stats, utils
-Suggests: rmarkdown, knitr
+Imports: grDevices, graphics, utils

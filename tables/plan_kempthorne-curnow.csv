@@ -1,0 +1,25 @@
+parent_i,parent_j,environment,environment_name
+1,4,1,Farm A
+1,4,2,Farm B
+1,5,2,Farm B
+1,5,3,Farm C
+1,6,3,Farm C
+1,6,1,Farm A
+2,5,1,Farm A
+2,5,2,Farm B
+2,6,2,Farm B
+2,6,3,Farm C
+2,7,3,Farm C
+2,7,1,Farm A
+3,6,1,Farm A
+3,6,2,Farm B
+3,7,2,Farm B
+3,7,3,Farm C
+3,8,3,Farm C
+3,8,1,Farm A
+4,7,1,Farm A
+4,7,2,Farm B
+4,8,2,Farm B
+4,8,3,Farm C
+5,8,3,Farm C
+5,8,1,Farm A

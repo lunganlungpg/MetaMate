@@ -1,4 +1,4 @@
-exportPattern("^mm_")
+export(mm_design, mm_candidates, mm_incidence, mm_usage, mm_pairwise, mm_info, mm_estimability, mm_scenario, mm_scenario_grid, mm_pev, mm_phi, mm_robust_phi, mm_constraints, mm_feasible, mm_partial_diallel, mm_kempthorne_curnow, mm_spread, mm_optimise, mm_nominal_objective, mm_robust_objective, mm_read_plan, mm_write_plan, mm_plot_network, mm_plot_contrasts, mm_plot_usage, mm_plot_scenarios, mm_compare, mm_components)
 importFrom("grDevices", "adjustcolor", "colorRampPalette")
 importFrom("graphics", "abline", "axis", "barplot", "image", "legend", "par", "plot", "points", "segments", "text")
-importFrom("utils", "combn")
+importFrom("utils", "combn", "read.csv", "write.csv")

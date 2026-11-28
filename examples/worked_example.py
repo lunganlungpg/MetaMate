@@ -43,8 +43,17 @@ cons = mm.Constraints(
 )
 
 # ------------------------------------------------------------------ designs
-pd = mm.spread_over_envs(mm.circulant_partial_diallel(p, 3), F, 2)
-print("Partial diallel estimable:", mm.estimability(pd, p, F)["estimable"])
+# Baselines. "Kempthorne-Curnow" is the textbook partial diallel and the fair reference.
+naive_circ = mm.spread_over_envs(mm.circulant_partial_diallel(p, 3), F, 2)
+pd = mm.spread_over_envs(mm.kempthorne_curnow(p, 3), F, 2)
+print("Kempthorne-Curnow estimable:", mm.estimability(pd, p, F)["estimable"])
+
+# Decomposition: keep the KC crosses, only optimise WHERE they are planted.
+kc_set = {tuple(c) for c in pd[:, :2]}
+cons_alloc = mm.Constraints(n_plots=24, max_crosses=12, env_capacity=(10, 10, 10), min_use=4, max_use=8,
+                            forbidden={tuple(c) for c in mm.candidate_crosses(p) if tuple(c) not in kc_set})
+d_alloc, _, _ = mm.exchange_optimise(
+    p, F, cons_alloc, mm.RobustObjective(p, F, scenarios), n_starts=3, seed=2, start=pd)
 
 d_naive, _, tr_naive = mm.exchange_optimise(
     p, F, cons, mm.NominalObjective(p, F, naive), n_starts=8, seed=3, start=pd)
@@ -55,7 +64,9 @@ d_rob, _, tr_rob = mm.exchange_optimise(
     start=[d_naive, d_pess, pd])
 
 designs = {
-    "Partial diallel": pd,
+    "Simple circulant PD": naive_circ,
+    "Kempthorne-Curnow PD": pd,
+    "KC crosses, robust allocation": d_alloc,
     "Nominal A-optimal": d_naive,
     "Pessimistic A-optimal": d_pess,
     "RIMate robust": d_rob,
@@ -76,9 +87,19 @@ for name, d in designs.items():
         phi_worst=worst,
         worst_scenario=scenarios[k].label(),
     ))
-base = rows[0]["phi_worst"]
+base = rows[1]["phi_worst"]           # Kempthorne-Curnow partial diallel
 for r in rows:
-    r["gain_vs_PD_%"] = 100 * (base - r["phi_worst"]) / base
+    r["gain_vs_KC_%"] = 100 * (base - r["phi_worst"]) / base
+
+# optimiser stability: robust search from purely random starts, several seeds
+stab = []
+for sd in range(6):
+    _, v, _ = mm.exchange_optimise(p, F, cons, mm.RobustObjective(p, F, scenarios), n_starts=2, seed=100 + sd)
+    stab.append(dict(seed=100 + sd, worst_phi=v))
+rand = [mm.robust_phi(mm.random_feasible(p, F, cons, np.random.default_rng(s)), p, F, scenarios)[0]
+        for s in range(200)]
+stab.append(dict(seed="200 random feasible designs (median)", worst_phi=float(np.median(rand))))
+stab.append(dict(seed="200 random feasible designs (best)", worst_phi=float(np.min(rand))))
 
 # robustness to lost plots
 rng = np.random.default_rng(11)
@@ -124,6 +145,7 @@ def write_table(name, recs, fmt="{:.4f}"):
 
 write_table("design_comparison", rows)
 write_table("monte_carlo_check", mc)
+write_table("optimiser_stability", stab)
 write_table("scenario_values", [
     dict(scenario=s.label(), **{n: float(v[i]) for n, v in per_scen.items()})
     for i, s in enumerate(scenarios)])
@@ -136,20 +158,24 @@ write_table("plot_loss", [
 # ------------------------------------------------------------------ figures
 plots.fig_concept(FIG / "fig1_concept")
 plots.fig_estimability(FIG / "fig2_estimability")
-plots.fig_designs({k: designs[k] for k in ("Partial diallel", "Nominal A-optimal", "RIMate robust")},
+plots.fig_designs({k: designs[k] for k in ("Kempthorne-Curnow PD", "Nominal A-optimal", "RIMate robust")},
                   p, F, ENV, FIG / "fig3_designs")
-plots.fig_scenarios(scenarios, {k: per_scen[k] for k in ("Partial diallel", "Nominal A-optimal", "RIMate robust")},
+plots.fig_scenarios(scenarios, {k: per_scen[k] for k in ("Kempthorne-Curnow PD", "Nominal A-optimal", "RIMate robust")},
                     FIG / "fig4_scenarios")
 plots.fig_contrast_heatmap(mm.pev_gcabar(d_rob, p, F, worst_theta),
                            mm.pev_gcabar(pd, p, F, worst_theta), FIG / "fig5_contrast_pev")
-plots.fig_plot_loss({k: loss[k] for k in ("Partial diallel", "Nominal A-optimal", "RIMate robust")},
+for name, d in designs.items():
+    mm.write_plan(d, TAB / f"plan_{name.split(' ')[0].lower().replace(',', '')}.csv", ENV)
+plots.fig_plot_loss({k: loss[k] for k in ("Kempthorne-Curnow PD", "Nominal A-optimal", "RIMate robust")},
                     FIG / "fig6_plot_loss")
 plots.fig_convergence(tr_rob, FIG / "fig7_convergence")
-plots.fig_spectrum({k: designs[k] for k in ("Partial diallel", "Nominal A-optimal", "RIMate robust")},
+plots.fig_spectrum({k: designs[k] for k in ("Kempthorne-Curnow PD", "Nominal A-optimal", "RIMate robust")},
                    p, FIG / "fig8_spectrum")
 
 # ------------------------------------------------------------------ interactive report
-plots.interactive_report(designs, scenarios, per_scen, rows, p, F, ENV, DOCS / "results.html")
+keep = ["Kempthorne-Curnow PD", "KC crosses, robust allocation", "Nominal A-optimal", "RIMate robust"]
+plots.interactive_report({k: designs[k] for k in keep}, scenarios, {k: per_scen[k] for k in keep},
+                         [r for r in rows if r["design"] in keep], p, F, ENV, DOCS / "results.html")
 
 (DOCS / "worked_example.json").write_text(json.dumps({
     "p": p, "F": F, "env": ENV,
@@ -160,3 +186,4 @@ plots.interactive_report(designs, scenarios, per_scen, rows, p, F, ENV, DOCS / "
 print(open(TAB / "design_comparison.md").read())
 print(open(TAB / "monte_carlo_check.md").read())
 print(open(TAB / "plot_loss.md").read())
+print(open(TAB / "optimiser_stability.md").read())

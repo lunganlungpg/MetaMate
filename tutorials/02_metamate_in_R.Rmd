@@ -39,7 +39,7 @@ par(mfrow = c(1, 2)); mm_plot_network(ring, 8, "even ring"); mm_plot_network(cho
 ## 3. How uncertain are the comparisons?
 
 ```{r}
-pd <- mm_spread(mm_partial_diallel(p, 3), F, per_cross = 2)
+pd <- mm_spread(mm_kempthorne_curnow(p, 3), F, per_cross = 2)
 theta <- mm_scenario(c(1, 1, 1), rho_E = 0.5, sigma2_s = 0.5)
 mm_phi(pd, p, F, theta)                    # mean PEV of all 28 contrasts
 mm_plot_contrasts(mm_pev(pd, p, F, theta), "Partial diallel")
