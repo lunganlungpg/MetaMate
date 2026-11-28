@@ -80,3 +80,31 @@ def test_plan_roundtrip_and_validation():
         mm.make_design([(2, 2)], [0])
     with pytest.raises(ValueError):
         mm.estimability(d, 6, 3)          # parent index out of range
+
+
+def test_reml_recovers_variances_on_large_design():
+    pytest = __import__("pytest")
+    pytest.importorskip("scipy")
+    from metamate import reml
+    p, F = 6, 2
+    big = np.array([(i, j, f) for i, j in mm.candidate_crosses(p) for f in range(F)] * 3)
+    truth = mm.Scenario((1.0, 3.0), 0.6, 1.0, 0.4)
+    rng = np.random.default_rng(3)
+    X, Z, Zs = reml._matrices(big, p, F)
+    V, _ = reml._V(truth, big, Z, Zs, p, F)
+    y = np.linalg.cholesky(V) @ rng.standard_normal(len(big)) + X @ np.array([5.0, 8.0])
+    th, info = reml.fit_reml(big, p, F, y, "full")
+    assert info["converged"]
+    assert reml.reml_loglik(th, big, p, F, y) >= reml.reml_loglik(truth, big, p, F, y) - 1e-6
+    assert abs(th.sigma2_e[1] / th.sigma2_e[0] - 3) < 1.5     # noisy farm is detected
+
+
+def test_blup_with_true_variances_matches_simulate_rmse():
+    pytest = __import__("pytest")
+    pytest.importorskip("scipy")
+    from metamate import reml
+    kc = mm.spread_over_envs(mm.kempthorne_curnow(8, 3), 3, 2)
+    th = mm.Scenario((1.0, 1.0, 2.0), 0.5, 1.0, 0.3)
+    r = reml.simulate_unknown_variance(kc, 8, 3, th, n_sim=25, seed=1)
+    assert abs(r["rmse_known"] - np.sqrt(mm.phi(kc, 8, 3, th))) / r["rmse_known"] < 0.15
+    assert r["rmse_reml"] >= 0.9 * r["rmse_known"]

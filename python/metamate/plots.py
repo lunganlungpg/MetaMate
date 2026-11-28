@@ -362,3 +362,42 @@ genetic correlation between farms uncertain in [0.1, 0.9]. Φ = mean prediction-
 {''.join(parts)}
 </body></html>"""
     Path(path).write_text(html)
+
+
+def fig_unknown_variance(rows, truths, designs, analyses, stem):
+    """Known-variance vs REML: contrast RMSE (left) and 95% interval coverage (right)."""
+    plt, _ = _mpl()
+    fig, axes = plt.subplots(len(truths), 2, figsize=(12, 3.2 * len(truths) + 0.8), squeeze=False)
+    y = np.arange(len(designs))[::-1]
+    known_col = "#9a9a9a"
+    for t_i, tname in enumerate(truths):
+        sub = [r for r in rows if r["truth"] == tname]
+        get = lambda d, a, k: next(r[k] for r in sub if r["design"] == d and r["analysis"] == a)  # noqa: E731
+        for c_i, (k_known, k_reml, xlabel) in enumerate([
+                ("rmse_known", "rmse_reml", "RMSE of GCA contrasts (lower is better)"),
+                ("coverage_known", "coverage_reml", "coverage of 95% intervals (target 0.95)")]):
+            ax = axes[t_i, c_i]
+            for a_i, a in enumerate(analyses):
+                off = (a_i - 0.5) * 0.22
+                kv = np.array([get(d, a, k_known) for d in designs])
+                rv = np.array([get(d, a, k_reml) for d in designs])
+                if a_i == 0:
+                    ax.scatter(kv, y, s=70, color=known_col, edgecolors=SURF, linewidths=1.5, zorder=3,
+                               label="variances known (design criterion)")
+                for yy, k0, r0 in zip(y + off, kv, rv):
+                    ax.plot([k0, r0], [yy, yy], color=SERIES[a_i], lw=1.4, alpha=0.6, zorder=2)
+                ax.scatter(rv, y + off, s=70, color=SERIES[a_i], edgecolors=SURF, linewidths=1.5, zorder=4,
+                           label=a)
+            if c_i == 1:
+                ax.axvline(0.95, color=INK2, lw=1, ls="--")
+                ax.set_yticks(y, [""] * len(designs))
+            else:
+                ax.set_yticks(y, designs)
+            ax.grid(axis="y", visible=False)
+            ax.set_xlabel(xlabel)
+            ax.set_title(tname if c_i == 0 else "", loc="left")
+    h, l = axes[0, 0].get_legend_handles_labels()
+    fig.legend(h, l, loc="upper center", ncol=3, bbox_to_anchor=(0.5, 1.02))
+    fig.tight_layout(rect=(0, 0, 1, 0.95))
+    _save(fig, stem)
+    plt.close(fig)

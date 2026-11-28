@@ -14,7 +14,8 @@ dependencies = ["numpy>=1.22"]
 
 [project.optional-dependencies]
 plots = ["matplotlib>=3.5", "plotly>=5"]
-dev = ["pytest", "matplotlib", "plotly"]
+reml = ["scipy>=1.8"]
+dev = ["pytest", "matplotlib", "plotly", "scipy"]
 
 [tool.setuptools]
 packages = ["metamate"]
