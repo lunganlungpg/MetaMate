@@ -70,8 +70,9 @@ flowchart LR
 MetaMate/
 ├── python/metamate/        Python package (NumPy only; plots need matplotlib/plotly)
 │   ├── core.py             model, estimability, PEV, criteria, optimiser, simulation
-│   └── plots.py            static figures (matplotlib) + interactive report (plotly)
-├── python/tests/           pytest suite (11 tests)
+│   ├── plots.py            static figures (matplotlib) + interactive report (plotly)
+│   └── reml.py             unknown variances: REML fit + simulation study (SciPy)
+├── python/tests/           pytest suite (13 tests)
 ├── R/metamate/             R package (base R only, no dependencies)
 │   ├── R/core.R            same maths as core.py
 │   ├── R/plots.R           base-graphics plots
@@ -90,7 +91,7 @@ MetaMate/
 **Python**
 
 ```bash
-pip install -e "python[plots]"
+pip install -e "python[plots,reml]"
 ```
 
 ```python
@@ -247,6 +248,36 @@ The analytic criterion agrees with simulation to within about 1 %. This verifies
 
 **R and Python agree:** `examples/worked_example.R` finds the same designs' values (0.677057 robust, 0.722131 nominal).
 
+### Case 2: unknown variances (estimated by REML)
+
+All the numbers above assume the variances are **known**. In a real trial they are estimated from the same 24 plots. [`examples/unknown_variance.py`](examples/unknown_variance.py) simulates 200 trials for each design and analyses each one the way a breeder would. It estimates the variances by REML (`metamate.reml.fit_reml`), predicts GCA with those estimates, and compares the predictions with the truth. Two analysis models are tried: one residual variance per farm (the true structure) and one shared residual variance (simpler, but wrong when farms differ).
+
+![Known vs REML](figures/fig9_unknown_variance.png)
+
+**Fig 9.** Grey: what the design criterion promises (variances known). Blue and orange: what you actually get with REML.
+
+| True world | Design | RMSE, variances known | RMSE, REML per-farm σ² | RMSE, REML shared σ² | 95 % CI coverage (per-farm / shared) |
+|---|---|---|---|---|---|
+| Farm C noisy | Kempthorne–Curnow | 0.872 | 1.053 | 1.090 | 0.67 / 0.70 |
+| Farm C noisy | Nominal A-optimal | 0.867 | 1.097 | 1.127 | 0.58 / 0.64 |
+| Farm C noisy | **RIMate robust** | **0.835** | **1.007** | **1.013** | 0.70 / 0.78 |
+| Farms equal | Kempthorne–Curnow | 0.773 | 0.916 | 0.873 | 0.68 / 0.76 |
+| Farms equal | Nominal A-optimal | 0.772 | 0.950 | 0.908 | 0.60 / 0.69 |
+| Farms equal | **RIMate robust** | 0.775 | 0.942 | 0.878 | 0.70 / 0.81 |
+
+Full table, including the "KC crosses, robust allocation" design and the median variance estimates: [`tables/unknown_variance.md`](tables/unknown_variance.md).
+
+What it shows:
+
+1. **Estimating the variances costs more than any design choice.** RMSE rises by 11–30 % over the design criterion for every design. That is larger than the ~4 % RMSE difference between the best and worst design.
+2. **The intervals are too narrow.** Nominal 95 % intervals cover the truth only 58–82 % of the time, because plug-in PEV ignores the uncertainty in the variance estimates.
+3. **REML is starved of data.** 64–98 % of fits put at least one variance on its boundary, usually SCA variance = 0 or ρ = 1. With 24 plots and 6 variance parameters this is expected.
+4. **The robust design keeps its lead when it matters.** When Farm C really is noisy, it has the lowest RMSE under both analyses (4–7 % below Kempthorne–Curnow). When the farms are equal it costs up to 3 % with the per-farm model, and about nothing with the shared model. Differences under about 3 % are within simulation noise.
+5. **The nominal A-optimal design is the worst under REML.** It has the lowest coverage (0.58), although it looked fine when the variances were known. A design tuned for known variances can be poor for *estimating* them.
+6. **The simpler analysis usually wins.** One shared residual variance gives better coverage everywhere, and lower RMSE when farms are equal, even though it is the wrong model. Parsimony pays at this size.
+
+**Practical advice from this case.** Treat Φ as a ranking tool, not a promise of precision. Plan more plots than Φ suggests (roughly 25–70 % more plots to recover the lost precision at this trial size, since variance scales with 1/plots). Prefer a simple variance model, or use variance values from earlier trials instead of re-estimating them. Do not trust plug-in intervals from such a small trial.
+
 ### Figures
 
 | | |
@@ -257,7 +288,7 @@ The analytic criterion agrees with simulation to within about 1 %. This verifies
 
 R produces its own versions with base graphics: `figures/R_networks.png`, `R_contrasts.png`, `R_usage.png`, `R_scenarios.png`.
 
-All tables are in [`tables/`](tables) as CSV and Markdown: `design_comparison`, `scenario_values`, `robust_design_plots`, `plot_loss`, `monte_carlo_check`, `optimiser_stability`. Every design is also saved as a 1-based plan (`tables/plan_*.csv`) that you can load with `read_plan()` / `mm_read_plan()`.
+All tables are in [`tables/`](tables) as CSV and Markdown: `design_comparison`, `scenario_values`, `robust_design_plots`, `plot_loss`, `monte_carlo_check`, `optimiser_stability`, `unknown_variance`. Every design is also saved as a 1-based plan (`tables/plan_*.csv`) that you can load with `read_plan()` / `mm_read_plan()`.
 
 ---
 
@@ -276,6 +307,7 @@ All tables are in [`tables/`](tables) as CSV and Markdown: `design_comparison`, 
 | Optimise | `exchange_optimise(p, F, cons, objective)` | `mm_optimise(p, F, cons, objective)` |
 | Objectives | `NominalObjective`, `RobustObjective` | `mm_nominal_objective`, `mm_robust_objective` |
 | Simulation check | `simulate_rmse`, `drop_plots` | – |
+| Unknown variances (REML) | `reml.fit_reml`, `reml.blup_gbar`, `reml.simulate_unknown_variance` (needs SciPy) | – |
 | Plan files (1-based CSV, same as the explorer) | `read_plan`, `write_plan` | `mm_read_plan`, `mm_write_plan` |
 | Plots | `metamate.plots.*` | `mm_plot_network`, `mm_plot_contrasts`, `mm_plot_usage`, `mm_plot_scenarios` |
 | Comparison table | (see example) | `mm_compare` |
@@ -288,6 +320,7 @@ All tables are in [`tables/`](tables) as CSV and Markdown: `design_comparison`, 
 - [x] **Phase 2: robust criterion.** Minimax Φ, Proposition 1 (when robustness is trivial).
 - [x] **Phase 3: optimisation algorithm.** Exchange algorithm with an active-set bound.
 - [x] **Phase 4 (small scale): validation.** The 8 × 3 example, Monte-Carlo check, plot-loss robustness.
+- [x] **Unknown variances:** REML case study (Case 2).
 - [ ] **Phase 4 (full): simulation study.** p ∈ {8, 12, 20, 30}, F ∈ {3, 5, 10}, budgets, AR(1)/spatial residuals, related parents.
 - [ ] **Phase 5: shape uncertainty.** Robustness over unstructured/factor-analytic $\boldsymbol\Sigma_E$, uncertain $\mathbf K_P$, and *expected* plot loss as part of the criterion. Proposition 1 says this is where the novelty lies.
 - [ ] **Phase 5: estimands.** SCA contrasts, tester designs, ordered (reciprocal) crosses, selfs.
@@ -309,7 +342,8 @@ A full critical review (what was checked, what failed, what was fixed) is in [`V
 * **Solid:** the exact criterion (validated by simulation and by matching Python, R and JavaScript to 6 digits), the rank-based estimability check, and the practical warning that regular-looking designs can silently fail.
 * **Not new on its own:** the estimability condition (a known signless-Laplacian fact) and minimax over a box of variances (Proposition 1 shows it is an A-optimal design at the pessimistic corner).
 * **Modest effect size:** 12 % worst-case gain over Kempthorne–Curnow in one example, about half of it from farm allocation alone.
-* **Assumptions that matter in practice:** variances known; Gaussian, additive GCA + SCA; GCA common to all farms for the estimability check; independent residuals within farms; no spatial or block structure yet.
+* **Variances are not known in practice.** Case 2 shows REML inflates RMSE by 11–30 % and drops 95 % interval coverage to 58–82 % at this trial size. The design ranking mostly survives, but absolute precision does not.
+* **Other assumptions that matter in practice:** Gaussian, additive GCA + SCA; GCA common to all farms for the estimability check; independent residuals within farms; no spatial or block structure yet.
 * **Where a methodological paper lies:** robustness to *structural* uncertainty (G×E correlation structure, relationship matrix, expected plot loss), with designs evaluated after REML estimation of the variances. The code is structured so these can be added as new scenario types and objectives.
 
 ## Citation

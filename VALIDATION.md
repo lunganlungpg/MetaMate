@@ -16,7 +16,7 @@ number in the README.
 
 | # | Check | Result |
 |---|---|---|
-| 1 | Python unit tests (`python/tests`, 11 tests) | pass |
+| 1 | Python unit tests (`python/tests`, 13 tests) | pass |
 | 2 | R tests + `R CMD check --no-manual` | pass, **0 errors / 0 warnings / 0 notes** |
 | 3 | `pip install -e "python[plots]"` in a clean virtualenv | pass (was **broken**, fixed) |
 | 4 | Φ for the same design: Python vs R vs JavaScript | identical (0.617814 / 0.602534 / 0.677057) |
@@ -25,7 +25,9 @@ number in the README.
 | 7 | Optimiser stability (6 random seeds) | 5/6 reach the same best value (0.6771); the other is within 0.1 % |
 | 8 | Optimised design vs 200 random feasible designs | 0.677 vs best random 0.752, median 0.847 |
 | 9 | Both tutorials executed top to bottom | pass |
-| 10 | Explorer in a headless browser: presets, p = 4…12, optimiser, dark mode, phone width | no console errors |
+| 10 | REML code recovers the true variances on a large design (252 plots: ρ 0.87 vs 0.9, σ²_s 0.58 vs 0.5; RMSE within 2 % of known-variance BLUP) | pass |
+| 11 | Unknown-variance study: 4 designs × 2 analysis models × 2 true worlds × 200 trials | done; see README Case 2 |
+| 12 | Explorer in a headless browser: presets, p = 4…12, optimiser, dark mode, phone width | no console errors |
 
 ## 3. Problems found and fixed
 
@@ -45,7 +47,7 @@ number in the README.
 
 ## 4. Limitations that remain (by design or not yet done)
 
-1. **Known variances.** Φ assumes the covariance parameters are known, as in all optimal-design work. With 24 plots, REML estimates of 4 or more variance components will be very noisy. The real precision is worse than Φ and could rank designs differently. *Next step:* evaluate designs by simulation with REML refitting.
+1. **Known variances: now quantified (README, Case 2).** Φ assumes known variances. When REML estimates them from the 24 plots, RMSE is 11–30 % worse than Φ promises, 95 % intervals cover only 58–82 %, and 64–98 % of fits hit a boundary. The robust design keeps the lowest RMSE when Farm C is truly noisy, and costs ≤ 3 % when farms are equal. A design criterion that accounts for variance estimation (for example, expected REML information or a Kenward–Roger-type correction) is still future work.
 2. **One example.** Every effect size comes from a single 8 × 3 setting and one uncertainty set. The full factorial simulation study (roadmap, Phase 4) is not done.
 3. **Fragility to plot loss.** The robust design concentrates plots on Farms A/B. At 20 % random loss it lost estimability in 4 % of cases, against 0 % for KC. The criterion does not yet include expected loss.
 4. **Model scope.** Additive GCA + random SCA, compound-symmetric G×E, independent residuals within a farm, no blocks or spatial trends, no maternal/reciprocal effects, no selfs, identity relationship matrix by default.
@@ -70,4 +72,5 @@ R CMD INSTALL R/metamate && Rscript R/metamate/tests/test-core.R
 R CMD build R/metamate && R CMD check --no-manual metamate_0.1.0.tar.gz
 python examples/worked_example.py      # ~80 s, regenerates figures/ tables/ docs/results.html
 Rscript examples/worked_example.R      # ~30 s
+python examples/unknown_variance.py    # ~8 min, REML case study (needs scipy)
 ```
