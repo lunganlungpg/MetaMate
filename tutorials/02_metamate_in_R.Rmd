@@ -1,0 +1,61 @@
+---
+title: "MetaMate in R: a gentle tutorial"
+output: html_document
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(fig.width = 9, fig.height = 4.5)
+```
+
+Install once from the repository root:
+
+```bash
+R CMD INSTALL R/metamate
+```
+
+```{r}
+library(metamate)
+p <- 8; F <- 3
+```
+
+## 1. A crossing plan is a table of plots
+
+Columns `i`, `j` (parents, 1-based) and `f` (environment).
+
+```{r}
+ring <- mm_design(1:8, c(2:8, 1), rep(1, 8))
+head(ring)
+```
+
+## 2. Can it compare every pair of parents?
+
+```{r}
+mm_estimability(ring, 8, 1)$reasons        # even ring: two halves cannot be compared
+chord <- mm_design(c(1:7, 1), c(2:8, 3), rep(1, 8))
+mm_estimability(chord, 8, 1)$estimable     # one triangle fixes it
+par(mfrow = c(1, 2)); mm_plot_network(ring, 8, "even ring"); mm_plot_network(chord, 8, "ring + chord")
+```
+
+## 3. How uncertain are the comparisons?
+
+```{r}
+pd <- mm_spread(mm_partial_diallel(p, 3), F, per_cross = 2)
+theta <- mm_scenario(c(1, 1, 1), rho_E = 0.5, sigma2_s = 0.5)
+mm_phi(pd, p, F, theta)                    # mean PEV of all 28 contrasts
+mm_plot_contrasts(mm_pev(pd, p, F, theta), "Partial diallel")
+```
+
+## 4. Admit what you do not know, then optimise for the worst case
+
+```{r}
+scen <- mm_scenario_grid(list(c(0.5, 1), c(0.5, 1), c(1, 6)), rho_E = c(0.1, 0.9), sigma2_s = 0.5)
+cons <- mm_constraints(n_plots = 24, max_crosses = 12, env_capacity = c(10, 10, 10), min_use = 4, max_use = 8)
+rob  <- mm_optimise(p, F, cons, mm_robust_objective(p, F, scen), start = pd, n_starts = 1)
+mm_compare(list(`Partial diallel` = pd, `Robust` = rob$design), p, F, scen, nominal = theta)
+par(mfrow = c(1, 2))
+mm_plot_usage(pd, p, F, c("A", "B", "C"), "Partial diallel")
+mm_plot_usage(rob$design, p, F, c("A", "B", "C"), "Robust")
+```
+
+The robust plan moves plots away from Farm C (the farm that might be noisy) and
+reduces the worst-case uncertainty by roughly 10–15 %.

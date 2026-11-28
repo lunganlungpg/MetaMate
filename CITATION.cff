@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "If you use MetaMate, please cite it as below."
+title: "MetaMate: robust information-optimal sparse mating designs"
+authors:
+  - name: lunganlungpg
+version: 0.1.0
+date-released: 2026-11-28
+license: MIT
+repository-code: "https://github.com/lunganlungpg/MetaMate"

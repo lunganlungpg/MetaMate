@@ -1,0 +1,4 @@
+exportPattern("^mm_")
+importFrom("grDevices", "adjustcolor", "colorRampPalette")
+importFrom("graphics", "abline", "axis", "barplot", "image", "legend", "par", "plot", "points", "segments", "text")
+importFrom("utils", "combn")

@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "metamate"
+version = "0.1.0"
+description = "Robust, estimand-first, information-optimal sparse mating designs for plant breeding"
+readme = "../README.md"
+requires-python = ">=3.9"
+license = {text = "MIT"}
+authors = [{name = "lunganlungpg"}]
+dependencies = ["numpy>=1.22"]
+
+[project.optional-dependencies]
+plots = ["matplotlib>=3.5", "plotly>=5"]
+dev = ["pytest", "matplotlib", "plotly"]
+
+[tool.setuptools]
+packages = ["metamate"]

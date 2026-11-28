@@ -1,0 +1,9 @@
+design,lost,mean_worst_phi,p_not_estimable
+Partial diallel,10%,0.8378728260714005,0.0
+Partial diallel,20%,0.9146561705258571,0.01
+Nominal A-optimal,10%,0.7952512202370662,0.0
+Nominal A-optimal,20%,0.8767734120002444,0.005
+Pessimistic A-optimal,10%,0.7277479534681093,0.0
+Pessimistic A-optimal,20%,0.7874928826570201,0.02
+RIMate robust,10%,0.7244141611894205,0.0
+RIMate robust,20%,0.7911766208834061,0.0

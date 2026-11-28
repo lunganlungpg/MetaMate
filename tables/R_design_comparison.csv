@@ -1,0 +1,4 @@
+"design","crosses","plots","plots_per_env","phi_nominal","phi_mean","phi_worst","estimable"
+"Partial diallel",12,24,"8/8/8",0.617814013377458,0.587605813033843,0.78916056001679,TRUE
+"Nominal A-optimal",12,24,"8/8/8",0.602630729676112,0.574998480733553,0.778181104346124,TRUE
+"RIMate robust",12,24,"10/10/4",0.596948939248657,0.542386744522538,0.701393260280814,TRUE

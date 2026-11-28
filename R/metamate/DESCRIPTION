@@ -1,0 +1,14 @@
+Package: metamate
+Type: Package
+Title: Robust Information-Optimal Sparse Mating Designs
+Version: 0.1.0
+Authors@R: person("lunganlungpg", role = c("aut", "cre"), email = "lunganlungpg@users.noreply.github.com")
+Description: Estimand-first mating designs for plant breeding. Checks whether
+    genetic (GCA) contrasts are estimable from a set of crosses, computes the
+    prediction-error variance of those contrasts under a multi-environment mixed
+    model, and finds sparse crossing plans that minimise the worst-case
+    uncertainty over a set of plausible covariance scenarios.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Imports: grDevices, graphics, stats, utils
+Suggests: rmarkdown, knitr

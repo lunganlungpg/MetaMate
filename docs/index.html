@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MetaMate Design Explorer</title>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#f7f7f5;--surface:#ffffff;--ink:#191919;--ink2:#666666;--line:#e3e3e0;--chip:#f0f0ee;
+  --s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;
+  --seq0:#eef5fe;--seq1:#0e3d7e;--good:#008a17;--bad:#d03b3b;--warn:#b26a00;
+  --edge:#9a9a9a;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  color-scheme:dark;--bg:#121212;--surface:#1c1c1c;--ink:#efefef;--ink2:#9c9c9c;--line:#333;--chip:#262626;
+  --s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--seq0:#1f2a38;--seq1:#84b9f3;
+  --good:#0aac23;--bad:#eb6263;--warn:#e0a030;--edge:#777;}}
+:root[data-theme="dark"]{
+  color-scheme:dark;--bg:#121212;--surface:#1c1c1c;--ink:#efefef;--ink2:#9c9c9c;--line:#333;--chip:#262626;
+  --s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--seq0:#1f2a38;--seq1:#84b9f3;
+  --good:#0aac23;--bad:#eb6263;--warn:#e0a030;--edge:#777;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,-apple-system,Segoe UI,Arial,sans-serif}
+header{padding:20px 16px 8px;max-width:1240px;margin:0 auto}
+h1{font-size:24px;margin:0 0 4px}
+h2{font-size:15px;margin:0 0 10px}
+.sub{color:var(--ink2);margin:0}
+main{max-width:1240px;margin:0 auto;padding:8px 16px 40px;display:grid;grid-template-columns:330px 1fr;gap:16px}
+@media (max-width:900px){main{grid-template-columns:1fr}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px}
+.stack{display:flex;flex-direction:column;gap:16px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--chip);color:var(--ink);border-radius:8px;padding:6px 10px;cursor:pointer}
+button:hover{border-color:var(--ink2)}
+button.primary{background:var(--s1);border-color:var(--s1);color:#fff}
+button.on{outline:2px solid var(--ink);outline-offset:1px}
+label{font-size:13px;color:var(--ink2);display:block}
+input[type=range]{width:100%}
+.val{float:right;color:var(--ink);font-variant-numeric:tabular-nums}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:700px){.grid2{grid-template-columns:1fr}}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+@media (max-width:700px){.kpis{grid-template-columns:repeat(2,1fr)}}
+.kpi{background:var(--chip);border-radius:10px;padding:10px}
+.kpi b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+.kpi span{font-size:12px;color:var(--ink2)}
+.verdict{border-radius:10px;padding:10px 12px;margin-top:10px;font-size:14px;border:1px solid var(--line)}
+.verdict.ok{border-left:5px solid var(--good)}.verdict.no{border-left:5px solid var(--bad)}
+.verdict ul{margin:6px 0 0 18px;padding:0}
+.warn{color:var(--warn)}
+svg text{fill:var(--ink)}
+.tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--surface);padding:5px 8px;border-radius:6px;font-size:12px;opacity:0;transition:opacity .1s;z-index:9}
+.envtab{border-left:4px solid}
+details{margin-top:4px}
+summary{cursor:pointer;font-weight:600}
+.steps{margin:0;padding-left:20px}
+.steps li{margin:4px 0}
+code{background:var(--chip);padding:1px 5px;border-radius:4px;font-size:13px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--ink2)}
+.sw{display:inline-block;width:14px;height:4px;border-radius:2px;vertical-align:middle;margin-right:4px}
+.muted{color:var(--ink2);font-size:13px}
+a{color:var(--s1)}
+</style>
+</head>
+<body>
+<header>
+  <div class="row" style="justify-content:space-between">
+    <div>
+      <h1>MetaMate Design Explorer</h1>
+      <p class="sub">Click two parents to make a cross. Watch estimability and precision change in real time.</p>
+    </div>
+    <div class="row">
+      <button id="theme" title="toggle light/dark">◐ theme</button>
+      <a href="results.html">worked-example results →</a>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- ============== LEFT: controls ============== -->
+  <div class="stack">
+    <section class="card">
+      <h2>1 · Set up</h2>
+      <label>Parents <span class="val" id="pV">8</span></label>
+      <input id="p" type="range" min="4" max="12" value="8">
+      <label>Environments (farms) <span class="val" id="FV">3</span></label>
+      <input id="F" type="range" min="1" max="4" value="3">
+      <div style="margin-top:10px" class="row">
+        <span class="muted">Presets:</span>
+        <button data-preset="cycle">Even cycle</button>
+        <button data-preset="chord">Cycle + chord</button>
+        <button data-preset="pd">Partial diallel</button>
+        <button data-preset="random">Random</button>
+        <button data-preset="clear">Clear</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>2 · Plant crosses in…</h2>
+      <div class="row" id="envTabs"></div>
+      <p class="muted" style="margin:8px 0 0">Click parent A then parent B on the network. Clicking an existing cross removes it from the selected farm.</p>
+    </section>
+
+    <section class="card">
+      <h2>3 · What you believe about the farms</h2>
+      <div id="sigmaSliders"></div>
+      <label>Genetic correlation between farms ρ <span class="val" id="rhoV">0.50</span></label>
+      <input id="rho" type="range" min="0" max="0.95" step="0.05" value="0.5">
+      <label>SCA variance σ²<sub>s</sub> <span class="val" id="ssV">0.50</span></label>
+      <input id="ss" type="range" min="0" max="2" step="0.1" value="0.5">
+      <p class="muted">GCA variance is fixed at 1 so every number is on the same scale.</p>
+    </section>
+
+    <section class="card">
+      <h2>4 · Let MetaMate improve it</h2>
+      <p class="muted" style="margin-top:0">Keeps the same number of plots and no more distinct crosses than you have now, then swaps plots one at a time while Φ goes down. Every design it visits is estimable and connected, and every farm keeps at least 2 plots.</p>
+      <div class="row">
+        <button class="primary" id="opt">Optimise (A-optimal)</button>
+        <button id="optR">Optimise (robust over ρ & σ² ×3)</button>
+      </div>
+      <p class="muted" id="optMsg"></p>
+    </section>
+
+    <section class="card">
+      <details open>
+        <summary>How to read this page (2 minutes)</summary>
+        <ol class="steps">
+          <li><b>Parents</b> are dots. A <b>cross</b> is a line. Colours show which farm grows it.</li>
+          <li>We want to compare parents' <b>GCA</b>: is P1 better than P5? Each comparison is a <b>contrast</b> g<sub>i</sub> − g<sub>j</sub>.</li>
+          <li>A cross only shows us the <b>sum</b> g<sub>i</sub> + g<sub>j</sub>. With sums, a ring of even length cannot tell its two halves apart. Try <i>Even cycle</i>, then <i>Cycle + chord</i>.</li>
+          <li><b>Φ</b> is the average uncertainty (prediction-error variance) of all contrasts. Lower is better.</li>
+          <li>Make one farm noisy (raise its σ²) and press <b>Optimise</b>. Plots move away from that farm.</li>
+        </ol>
+      </details>
+    </section>
+  </div>
+
+  <!-- ============== RIGHT: outputs ============== -->
+  <div class="stack">
+    <section class="card">
+      <div class="kpis">
+        <div class="kpi"><span>Φ (mean contrast PEV)</span><b id="kPhi">–</b></div>
+        <div class="kpi"><span>Worst Φ over ρ & σ² ×3</span><b id="kWorst">–</b></div>
+        <div class="kpi"><span>Distinct crosses · plots</span><b id="kCross">–</b></div>
+        <div class="kpi"><span>Rank of M<sub>g</sub> / needed</span><b id="kRank">–</b></div>
+      </div>
+      <div id="verdict" class="verdict"></div>
+    </section>
+
+    <div class="grid2">
+      <section class="card">
+        <h2>Crossing network</h2>
+        <svg id="net" viewBox="-170 -170 340 340" width="100%" style="max-height:440px;touch-action:manipulation" role="img" aria-label="crossing network"></svg>
+        <div class="legend" id="envLegend"></div>
+      </section>
+      <section class="card">
+        <h2>Uncertainty of every comparison Var(ĝ<sub>i</sub> − ĝ<sub>j</sub>)</h2>
+        <svg id="heat" viewBox="0 0 340 340" width="100%" style="max-height:440px" role="img" aria-label="contrast variance heatmap"></svg>
+        <p class="muted" style="margin:4px 0 0">Darker = less certain. Hover a cell.</p>
+      </section>
+    </div>
+
+    <div class="grid2">
+      <section class="card">
+        <h2>How often each parent is used</h2>
+        <svg id="bars" viewBox="0 0 340 200" width="100%" role="img" aria-label="parent usage"></svg>
+      </section>
+      <section class="card">
+        <h2>Information spectrum of M<sub>g</sub></h2>
+        <svg id="spec" viewBox="0 0 340 200" width="100%" role="img" aria-label="eigenvalues"></svg>
+        <p class="muted" style="margin:4px 0 0">A zero eigenvalue = a comparison the design cannot make.</p>
+      </section>
+    </div>
+
+    <section class="card">
+      <details>
+        <summary>Plot list (copy into R or Python)</summary>
+        <p class="muted">Rows are <code>parent_i, parent_j, environment</code> (1-based).</p>
+        <textarea id="csv" rows="8" style="width:100%;font:12px ui-monospace,monospace;background:var(--chip);color:var(--ink);border:1px solid var(--line);border-radius:8px"></textarea>
+      </details>
+    </section>
+  </div>
+</main>
+<div class="tip" id="tip"></div>
+
+<script>
+/* =====================================================================
+   Small linear algebra (matrices are arrays of arrays)
+   ===================================================================== */
+const zeros=(r,c)=>Array.from({length:r},()=>new Float64Array(c));
+function inv(A){ // Gauss-Jordan with partial pivoting
+  const n=A.length, M=A.map((r,i)=>{const x=new Float64Array(2*n);x.set(r);x[n+i]=1;return x;});
+  for(let c=0;c<n;c++){
+    let piv=c;for(let r=c+1;r<n;r++) if(Math.abs(M[r][c])>Math.abs(M[piv][c])) piv=r;
+    [M[c],M[piv]]=[M[piv],M[c]];
+    const d=M[c][c]; if(Math.abs(d)<1e-14) return null;
+    for(let k=0;k<2*n;k++) M[c][k]/=d;
+    for(let r=0;r<n;r++) if(r!==c){const f=M[r][c]; if(f) for(let k=0;k<2*n;k++) M[r][k]-=f*M[c][k];}
+  }
+  return M.map(r=>r.slice(n));
+}
+function jacobiEig(S){ // eigenvalues of a symmetric matrix
+  const n=S.length, A=S.map(r=>Float64Array.from(r));
+  for(let sweep=0;sweep<60;sweep++){
+    let off=0;for(let i=0;i<n;i++)for(let j=i+1;j<n;j++) off+=A[i][j]*A[i][j];
+    if(off<1e-20) break;
+    for(let p=0;p<n;p++)for(let q=p+1;q<n;q++){
+      if(Math.abs(A[p][q])<1e-15) continue;
+      const th=(A[q][q]-A[p][p])/(2*A[p][q]);
+      const t=Math.sign(th||1)/(Math.abs(th)+Math.sqrt(th*th+1)), c=1/Math.sqrt(t*t+1), s=t*c;
+      for(let k=0;k<n;k++){const akp=A[k][p],akq=A[k][q];A[k][p]=c*akp-s*akq;A[k][q]=s*akp+c*akq;}
+      for(let k=0;k<n;k++){const apk=A[p][k],aqk=A[q][k];A[p][k]=c*apk-s*aqk;A[q][k]=s*apk+c*aqk;}
+    }
+  }
+  return A.map((r,i)=>r[i]).sort((a,b)=>a-b);
+}
+
+/* =====================================================================
+   MetaMate maths (same as python/metamate/core.py)
+   ===================================================================== */
+// design: array of [i,j,f]
+function absorbed(design,F,s2e){ // P = W - W X (X'WX)^-1 X'W, X = env indicators
+  const U=design.length, w=design.map(d=>1/s2e[d[2]]), tot=new Float64Array(F);
+  design.forEach((d,u)=>tot[d[2]]+=w[u]);
+  const P=zeros(U,U);
+  for(let u=0;u<U;u++)for(let v=0;v<U;v++){
+    let x=(u===v?w[u]:0);
+    if(design[u][2]===design[v][2]) x-=w[u]*w[v]/tot[design[u][2]];
+    P[u][v]=x;
+  }
+  return P;
+}
+function infoFixed(design,p,F){ // M = B' P B with sigma2 = 1
+  const P=absorbed(design,F,Array(F).fill(1)), M=zeros(p,p);
+  design.forEach((a,u)=>design.forEach((b,v)=>{const x=P[u][v]; if(!x) return;
+    for(const i of [a[0],a[1]]) for(const j of [b[0],b[1]]) M[i][j]+=x;}));
+  return M;
+}
+function components(design,p){
+  const par=[...Array(p).keys()], f=x=>par[x]===x?x:(par[x]=f(par[x]));
+  design.forEach(([i,j])=>{par[f(i)]=f(j)});
+  const g={};for(let i=0;i<p;i++)(g[f(i)]=g[f(i)]||[]).push(i);
+  return Object.values(g);
+}
+function bipartiteInfo(design,p){ // per component: colouring or null (has odd cycle)
+  const adj=Array.from({length:p},()=>new Set());
+  design.forEach(([i,j])=>{adj[i].add(j);adj[j].add(i)});
+  return components(design,p).map(comp=>{
+    const col={};col[comp[0]]=0;const st=[comp[0]];let odd=false;
+    while(st.length){const u=st.pop();for(const v of adj[u]){if(!(v in col)){col[v]=1-col[u];st.push(v);}else if(col[v]===col[u])odd=true;}}
+    return {comp,col,odd};
+  });
+}
+function estimability(design,p,F){
+  if(!design.length) return {rank:0,ev:Array(p).fill(0),ok:false,reasons:["no crosses yet"],warnings:[],pieces:[]};
+  const ev=jacobiEig(infoFixed(design,p,F)), mx=Math.max(1,...ev);
+  const rank=ev.filter(e=>e>1e-9*mx).length;
+  const pieces=bipartiteInfo(design,p), reasons=[], warnings=[];
+  const used=new Array(p).fill(0);design.forEach(([i,j])=>{used[i]++;used[j]++});
+  const idle=used.map((u,i)=>u?null:i+1).filter(x=>x);
+  if(idle.length) reasons.push(`parents never crossed: P${idle.join(", P")}`);
+  pieces.filter(pc=>!pc.odd&&pc.comp.length>1).forEach(pc=>{
+    const a=pc.comp.filter(i=>pc.col[i]===0).map(i=>"P"+(i+1)), b=pc.comp.filter(i=>pc.col[i]===1).map(i=>"P"+(i+1));
+    reasons.push(`no odd cycle in {${pc.comp.map(i=>"P"+(i+1)).join(", ")}}: ${a.join(" ")} cannot be compared with ${b.join(" ")} — add a cross that closes a triangle (or any odd ring)`);
+  });
+  if(rank<p-1&&!reasons.length) reasons.push("a farm's mean is confounded with parent effects — add a cross linking that farm to the others");
+  if(pieces.length>1&&rank===p-1) warnings.push("network is disconnected: comparisons between pieces rely only on the additive model (SCA bias would leak in)");
+  return {rank,ev:ev.slice(1),ok:rank===p-1,reasons,warnings,pieces};
+}
+function pevGbar(design,p,F,th){ // mixed model, returns p x p PEV of average GCA
+  const U=design.length, n=p*F;
+  const crosses=[...new Set(design.map(d=>d[0]+"-"+d[1]))], cIdx={};crosses.forEach((c,k)=>cIdx[c]=k);
+  const useS=th.ss>0, m=n+(useS?crosses.length:0);
+  const Z=design.map(d=>{const r=new Float64Array(m);r[d[0]*F+d[2]]+=1;r[d[1]*F+d[2]]+=1;if(useS)r[n+cIdx[d[0]+"-"+d[1]]]=1;return r;});
+  const P=absorbed(design,F,th.s2e);
+  const C=zeros(m,m);
+  // C = Z' P Z
+  const PZ=zeros(U,m);
+  for(let u=0;u<U;u++)for(let v=0;v<U;v++){const x=P[u][v];if(!x)continue;const z=Z[v];for(let k=0;k<m;k++) if(z[k]) PZ[u][k]+=x*z[k];}
+  for(let u=0;u<U;u++){const z=Z[u];for(let a=0;a<m;a++){if(!z[a])continue;const row=PZ[u];for(let b=0;b<m;b++) C[a][b]+=z[a]*row[b];}}
+  // + G^{-1}: block diagonal Sigma_E^{-1}
+  const S=zeros(F,F);for(let a=0;a<F;a++)for(let b=0;b<F;b++) S[a][b]=(a===b?1:th.rho);
+  const Si=inv(S);
+  for(let i=0;i<p;i++)for(let a=0;a<F;a++)for(let b=0;b<F;b++) C[i*F+a][i*F+b]+=Si[a][b];
+  if(useS) for(let k=n;k<m;k++) C[k][k]+=1/th.ss;
+  const Ci=inv(C); if(!Ci) return null;
+  const out=zeros(p,p);
+  for(let i=0;i<p;i++)for(let j=0;j<p;j++){let s=0;for(let a=0;a<F;a++)for(let b=0;b<F;b++) s+=Ci[i*F+a][j*F+b];out[i][j]=s/(F*F);}
+  return out;
+}
+function contrastVar(pev){const p=pev.length;return pev.map((r,i)=>r.map((x,j)=>pev[i][i]+pev[j][j]-2*x));}
+function phi(design,p,F,th){
+  if(!design.length) return NaN;
+  const V=contrastVar(pevGbar(design,p,F,th));let s=0,c=0;
+  for(let i=0;i<p;i++)for(let j=i+1;j<p;j++){s+=V[i][j];c++;}return s/c;
+}
+function scenarios(th,F){ // box: rho in {0.1,0.9}, each sigma2 in {x, 3x}
+  const out=[];
+  for(let mask=0;mask<(1<<F);mask++) for(const rho of [0.1,0.9])
+    out.push({rho,ss:th.ss,s2e:th.s2e.map((s,f)=>mask>>f&1?3*s:s)});
+  return out;
+}
+const worstPhi=(d,p,F,th)=>Math.max(...scenarios(th,F).map(t=>phi(d,p,F,t)));
+
+/* =====================================================================
+   State and UI
+   ===================================================================== */
+const st={p:8,F:3,env:0,design:[],sel:null,s2e:[1,1,1,1],rho:0.5,ss:0.5};
+const envNames=["Farm A","Farm B","Farm C","Farm D"], envVar=["--s1","--s2","--s3","--s4"];
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const $=id=>document.getElementById(id), tip=$("tip");
+function showTip(e,html){tip.innerHTML=html;tip.style.opacity=1;tip.style.left=(e.clientX+12)+"px";tip.style.top=(e.clientY+12)+"px";}
+function hideTip(){tip.style.opacity=0;}
+const theta=()=>({rho:st.rho,ss:st.ss,s2e:st.s2e.slice(0,st.F)});
+
+function preset(name){
+  const p=st.p,F=st.F;let d=[];
+  if(name==="cycle"){for(let i=0;i<p;i++) d.push([i,(i+1)%p]);}
+  if(name==="chord"){for(let i=0;i<p-1;i++) d.push([i,i+1]); d.push([0,2]);}
+  if(name==="pd"){const s=new Set();for(let i=0;i<p;i++){s.add([i,(i+1)%p].sort((a,b)=>a-b)+"");if(p%2===0)s.add([i,(i+p/2)%p].sort((a,b)=>a-b)+"");else s.add([i,(i+2)%p].sort((a,b)=>a-b)+"");}d=[...s].map(x=>x.split(",").map(Number));}
+  if(name==="random"){const all=[];for(let i=0;i<p;i++)for(let j=i+1;j<p;j++)all.push([i,j]);all.sort(()=>Math.random()-.5);d=all.slice(0,Math.round(1.5*p));}
+  // spread each cross over environments (2 farms per cross when F>1)
+  const per=F>1?2:1;st.design=[];
+  d.forEach((c,k)=>{const [i,j]=[Math.min(...c),Math.max(...c)];for(let t=0;t<per;t++) st.design.push([i,j,(k+t)%F]);});
+  if(name==="clear") st.design=[];
+  render();
+}
+
+function toggle(i,j){
+  if(i===j) return;const a=Math.min(i,j),b=Math.max(i,j),f=st.env;
+  const k=st.design.findIndex(d=>d[0]===a&&d[1]===b&&d[2]===f);
+  if(k>=0) st.design.splice(k,1); else st.design.push([a,b,f]);
+  render();
+}
+
+function buildControls(){
+  const tabs=$("envTabs");tabs.innerHTML="";
+  for(let f=0;f<st.F;f++){const b=document.createElement("button");b.className="envtab"+(f===st.env?" on":"");
+    b.style.borderLeftColor=css(envVar[f]);b.textContent=envNames[f];b.onclick=()=>{st.env=f;buildControls();};tabs.appendChild(b);}
+  const sl=$("sigmaSliders");sl.innerHTML="";
+  for(let f=0;f<st.F;f++){
+    sl.insertAdjacentHTML("beforeend",`<label>Residual variance σ² ${envNames[f]} <span class="val" id="sv${f}">${st.s2e[f].toFixed(1)}</span></label><input type="range" min="0.2" max="8" step="0.1" value="${st.s2e[f]}" data-f="${f}">`);
+  }
+  sl.querySelectorAll("input").forEach(el=>el.oninput=()=>{const f=+el.dataset.f;st.s2e[f]=+el.value;$("sv"+f).textContent=(+el.value).toFixed(1);renderStats();});
+  $("envLegend").innerHTML=Array.from({length:st.F},(_,f)=>`<span><span class="sw" style="background:${css(envVar[f])}"></span>${envNames[f]}</span>`).join("")+`<span>dot size = plots per parent</span>`;
+}
+
+function drawNetwork(est){
+  const svg=$("net"),p=st.p,R=125;const xy=[...Array(p).keys()].map(i=>{const a=-Math.PI/2+2*Math.PI*i/p;return [R*Math.cos(a),R*Math.sin(a)];});
+  const used=new Array(p).fill(0);st.design.forEach(([i,j])=>{used[i]++;used[j]++});
+  const groups={};st.design.forEach(d=>{const k=d[0]+"-"+d[1];(groups[k]=groups[k]||[]).push(d[2]);});
+  let h="";
+  // colour of each parent: orange if on the "other side" of a bipartite piece
+  const side=new Array(p).fill(0);est.pieces.forEach(pc=>{if(!pc.odd&&pc.comp.length>1) pc.comp.forEach(i=>side[i]=pc.col[i]);});
+  for(const k in groups){const [i,j]=k.split("-").map(Number), envs=groups[k];
+    const [x1,y1]=xy[i],[x2,y2]=xy[j],dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy),nx=-dy/L,ny=dx/L;
+    envs.forEach((f,t)=>{const o=(t-(envs.length-1)/2)*4.5;
+      h+=`<line x1="${x1+nx*o}" y1="${y1+ny*o}" x2="${x2+nx*o}" y2="${y2+ny*o}" stroke="${css(envVar[f])}" stroke-width="3" stroke-linecap="round" opacity=".9"/>`;});
+    h+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="transparent" stroke-width="14" data-tip="P${i+1} × P${j+1}<br>${envs.map(f=>envNames[f]).join(", ")}" data-i="${i}" data-j="${j}" style="cursor:pointer"/>`;}
+  xy.forEach(([x,y],i)=>{const r=13+1.4*used[i];const col=side[i]?css("--s2"):css("--s1");
+    const sel=st.sel===i?`<circle cx="${x}" cy="${y}" r="${r+5}" fill="none" stroke="${css("--ink")}" stroke-width="2" stroke-dasharray="3 3"/>`:"";
+    h+=`${sel}<circle cx="${x}" cy="${y}" r="${r}" fill="${col}" stroke="${css("--surface")}" stroke-width="2.5" data-node="${i}" data-tip="P${i+1}: ${used[i]} plots" style="cursor:pointer"/>`+
+       `<text x="${x}" y="${y+4}" text-anchor="middle" font-size="11" font-weight="700" style="fill:#fff;pointer-events:none">P${i+1}</text>`;});
+  svg.innerHTML=h;
+  svg.querySelectorAll("[data-tip]").forEach(el=>{el.onmousemove=e=>showTip(e,el.dataset.tip);el.onmouseleave=hideTip;});
+  svg.querySelectorAll("[data-node]").forEach(el=>el.onclick=()=>{const i=+el.dataset.node;
+    if(st.sel===null){st.sel=i;render();}else{const a=st.sel;st.sel=null;toggle(a,i);}});
+  svg.querySelectorAll("line[data-i]").forEach(el=>el.onclick=()=>toggle(+el.dataset.i,+el.dataset.j));
+}
+
+function mix(t){ // sequential ramp seq0 -> seq1
+  const h=x=>[1,3,5].map(k=>parseInt(x.slice(k,k+2),16)),a=h(css("--seq0")),b=h(css("--seq1"));
+  return `rgb(${a.map((v,k)=>Math.round(v+(b[k]-v)*t)).join(",")})`;
+}
+function drawHeat(V){
+  const svg=$("heat"),p=st.p,pad=30,cs=(340-pad-6)/p;let h="";
+  if(!V){svg.innerHTML=`<text x="170" y="170" text-anchor="middle" font-size="13">add crosses to see uncertainty</text>`;return;}
+  let lo=Infinity,hi=-Infinity;for(let i=0;i<p;i++)for(let j=0;j<p;j++)if(i!==j){lo=Math.min(lo,V[i][j]);hi=Math.max(hi,V[i][j]);}
+  for(let i=0;i<p;i++){h+=`<text x="${pad-4}" y="${pad+cs*i+cs/2+4}" text-anchor="end" font-size="10">P${i+1}</text><text x="${pad+cs*i+cs/2}" y="${pad-6}" text-anchor="middle" font-size="10">P${i+1}</text>`;
+    for(let j=0;j<p;j++){if(i===j)continue;const t=hi>lo?(V[i][j]-lo)/(hi-lo):.5;
+      h+=`<rect x="${pad+cs*j+1}" y="${pad+cs*i+1}" width="${cs-2}" height="${cs-2}" rx="3" fill="${mix(t)}" data-tip="P${i+1} vs P${j+1}: ${V[i][j].toFixed(3)}"/>`;
+      if(p<=8) h+=`<text x="${pad+cs*j+cs/2}" y="${pad+cs*i+cs/2+4}" text-anchor="middle" font-size="9" style="fill:${t>.55?"#fff":css("--ink")};pointer-events:none">${V[i][j].toFixed(2)}</text>`;}}
+  svg.innerHTML=h;svg.querySelectorAll("[data-tip]").forEach(el=>{el.onmousemove=e=>showTip(e,el.dataset.tip);el.onmouseleave=hideTip;});
+}
+function drawBars(){
+  const svg=$("bars"),p=st.p,F=st.F,cnt=zeros(p,F);st.design.forEach(([i,j,f])=>{cnt[i][f]++;cnt[j][f]++;});
+  const tot=cnt.map(r=>r.reduce((a,b)=>a+b,0)),mx=Math.max(4,...tot),W=340,H=200,l=26,b=22,bw=(W-l-6)/p;let h="";
+  for(let g=0;g<=mx;g+=Math.ceil(mx/4)){const y=H-b-(H-b-10)*g/mx;h+=`<line x1="${l}" x2="${W}" y1="${y}" y2="${y}" stroke="${css("--line")}"/><text x="${l-4}" y="${y+4}" text-anchor="end" font-size="10">${g}</text>`;}
+  for(let i=0;i<p;i++){let y0=H-b;for(let f=0;f<F;f++){const hh=(H-b-10)*cnt[i][f]/mx;if(!hh)continue;y0-=hh;
+      h+=`<rect x="${l+bw*i+bw*.18}" y="${y0+1}" width="${bw*.64}" height="${Math.max(hh-2,1)}" rx="3" fill="${css(envVar[f])}" data-tip="P${i+1} in ${envNames[f]}: ${cnt[i][f]} plots"/>`;}
+    h+=`<text x="${l+bw*i+bw/2}" y="${H-6}" text-anchor="middle" font-size="10">P${i+1}</text>`;}
+  svg.innerHTML=h;svg.querySelectorAll("[data-tip]").forEach(el=>{el.onmousemove=e=>showTip(e,el.dataset.tip);el.onmouseleave=hideTip;});
+}
+function drawSpec(ev){
+  const svg=$("spec"),W=340,H=200,l=34,b=22,n=ev.length,mx=Math.max(1e-9,...ev);let h="";
+  [0,.5,1].forEach(t=>{const y=H-b-(H-b-10)*t;h+=`<line x1="${l}" x2="${W}" y1="${y}" y2="${y}" stroke="${css("--line")}"/><text x="${l-4}" y="${y+4}" text-anchor="end" font-size="10">${(mx*t).toFixed(1)}</text>`;});
+  const bw=(W-l-6)/n;ev.forEach((e,k)=>{const x=l+bw*k+bw/2,y=H-b-(H-b-10)*Math.max(e,0)/mx,zero=e<1e-9*Math.max(1,mx);
+    h+=`<line x1="${x}" x2="${x}" y1="${H-b}" y2="${y}" stroke="${css("--edge")}" stroke-width="2"/><circle cx="${x}" cy="${y}" r="6" fill="${zero?css("--bad"):css("--s1")}" stroke="${css("--surface")}" stroke-width="2" data-tip="λ${k+1} = ${Math.max(e,0).toFixed(3)}${zero?" (blind spot!)":""}"/>`;
+    h+=`<text x="${x}" y="${H-6}" text-anchor="middle" font-size="10">λ${k+1}</text>`;});
+  svg.innerHTML=h;svg.querySelectorAll("[data-tip]").forEach(el=>{el.onmousemove=e=>showTip(e,el.dataset.tip);el.onmouseleave=hideTip;});
+}
+
+function renderStats(){
+  const est=estimability(st.design,st.p,st.F), th=theta();
+  const nc=new Set(st.design.map(d=>d[0]+"-"+d[1])).size;
+  $("kCross").textContent=`${nc} · ${st.design.length}`;
+  $("kRank").textContent=`${est.rank} / ${st.p-1}`;
+  let V=null;
+  if(st.design.length&&st.design.every(d=>d[2]<st.F)){
+    V=contrastVar(pevGbar(st.design,st.p,st.F,th));
+    $("kPhi").textContent=phi(st.design,st.p,st.F,th).toFixed(3);
+    $("kWorst").textContent=worstPhi(st.design,st.p,st.F,th).toFixed(3);
+  } else {$("kPhi").textContent="–";$("kWorst").textContent="–";}
+  const v=$("verdict");v.className="verdict "+(est.ok?"ok":"no");
+  v.innerHTML=(est.ok?`<b>✓ Every GCA comparison is estimable.</b>`:`<b>✗ Some GCA comparisons cannot be estimated.</b>`)+
+    (est.reasons.length?`<ul>${est.reasons.map(r=>`<li>${r}</li>`).join("")}</ul>`:"")+
+    (est.warnings.length?`<ul class="warn">${est.warnings.map(r=>`<li>⚠ ${r}</li>`).join("")}</ul>`:"")+
+    (!est.ok?`<div class="muted">Φ is still finite because the mixed model borrows strength from the prior; a fixed-effect analysis would fail.</div>`:"");
+  drawNetwork(est);drawHeat(V);drawBars();drawSpec(est.ev.length?est.ev:Array(st.p-1).fill(0));
+  $("csv").value="parent_i,parent_j,environment\n"+st.design.map(d=>`${d[0]+1},${d[1]+1},${d[2]+1}`).join("\n");
+}
+function render(){buildControls();renderStats();}
+
+/* =====================================================================
+   Exchange optimiser (same idea as exchange_optimise in Python / R)
+   ===================================================================== */
+function optimise(robust){
+  const p=st.p,F=st.F,N=st.design.length;
+  if(N<p){ $("optMsg").textContent="Add at least as many plots as parents first (try a preset)."; return; }
+  const th=theta(),obj=robust?(d=>worstPhi(d,p,F,th)):(d=>phi(d,p,F,th));
+  const cap=new Set(st.design.map(x=>x[0]+"-"+x[1])).size; // crossing capacity = what you have now
+  const ok=d=>{
+    if(new Set(d.map(x=>x[0]+"-"+x[1])).size>cap) return false;
+    const load=new Array(F).fill(0);d.forEach(x=>load[x[2]]++);if(load.some(x=>x<2)) return false;
+    const u=new Array(p).fill(0);d.forEach(([i,j])=>{u[i]++;u[j]++});if(!u.every(x=>x>0)) return false;
+    const e=estimability(d,p,F);return e.ok&&e.pieces.length===1;};
+  let d=st.design.map(x=>x.slice());
+  if(!ok(d)){ $("optMsg").textContent="Start from an estimable, connected design (e.g. Partial diallel)."; return; }
+  const units=[];for(let i=0;i<p;i++)for(let j=i+1;j<p;j++)for(let f=0;f<F;f++)units.push([i,j,f]);
+  let v=obj(d);const v0=v;$("optMsg").textContent="optimising…";
+  let sweep=0;
+  const step=()=>{
+    let improved=false;
+    for(let pos=0;pos<d.length;pos++){
+      const have=new Set(d.map(x=>x+""));let best=v,bu=null;
+      for(const u of units){if(have.has(u+""))continue;const t=d.slice();t[pos]=u;if(!ok(t))continue;const tv=obj(t);if(tv<best-1e-10){best=tv;bu=u;}}
+      if(bu){d[pos]=bu;v=best;improved=true;}
+    }
+    sweep++;st.design=d.map(x=>x.slice());renderStats();
+    $("optMsg").textContent=`sweep ${sweep}: Φ${robust?" (worst)":""} ${v0.toFixed(3)} → ${v.toFixed(3)} (${(100*(v0-v)/v0).toFixed(1)}% better)`;
+    if(improved&&sweep<15) setTimeout(step,10); else $("optMsg").textContent+=" · done";
+  };
+  setTimeout(step,10);
+}
+
+/* =====================================================================
+   Wire up
+   ===================================================================== */
+$("p").oninput=e=>{st.p=+e.target.value;$("pV").textContent=st.p;st.sel=null;preset("pd");};
+$("F").oninput=e=>{st.F=+e.target.value;$("FV").textContent=st.F;st.env=Math.min(st.env,st.F-1);preset("pd");};
+$("rho").oninput=e=>{st.rho=+e.target.value;$("rhoV").textContent=st.rho.toFixed(2);renderStats();};
+$("ss").oninput=e=>{st.ss=+e.target.value;$("ssV").textContent=st.ss.toFixed(2);renderStats();};
+document.querySelectorAll("[data-preset]").forEach(b=>b.onclick=()=>preset(b.dataset.preset));
+$("opt").onclick=()=>optimise(false);$("optR").onclick=()=>optimise(true);
+$("theme").onclick=()=>{const r=document.documentElement,dark=r.dataset.theme?r.dataset.theme==="dark":matchMedia("(prefers-color-scheme: dark)").matches;r.dataset.theme=dark?"light":"dark";render();};
+preset("pd");
+</script>
+</body>
+</html>
