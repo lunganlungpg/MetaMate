@@ -216,7 +216,7 @@ def fig_contrast_heatmap(pev_rob, pev_ref, stem, names=("Kempthorne-Curnow PD", 
 def fig_plot_loss(loss, stem):
     plt, _ = _mpl()
     fig, ax = plt.subplots(figsize=(9, 4.4))
-    pos, labels = 0, []
+    labels = []
     for f_i, frac in enumerate((0.1, 0.2)):
         for k, (name, d) in enumerate(loss.items()):
             vals, bad = d[frac]

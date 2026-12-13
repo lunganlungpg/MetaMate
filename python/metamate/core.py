@@ -25,7 +25,7 @@ variance (PEV) of those contrasts, an A-type criterion on the estimand.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from itertools import combinations, product
 from typing import Callable, Iterable, Sequence
 
